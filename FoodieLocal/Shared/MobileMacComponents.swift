@@ -6,8 +6,46 @@ import AppKit
 enum MobileMacLayout {
     static let windowWidth: CGFloat = 390
     static var windowHeight: CGFloat {
-        let availableHeight = NSScreen.main?.visibleFrame.height ?? 620
-        return min(620, max(520, availableHeight - 48))
+        let availableHeight = NSScreen.main?.visibleFrame.height ?? 584
+        return min(560, max(360, availableHeight - 24))
+    }
+}
+
+/// Keeps the native macOS window at a phone-like size, including after macOS
+/// restores a previously oversized window frame for the same bundle ID.
+struct MobileMacWindowConfigurator: NSViewRepresentable {
+    let contentSize: CGSize
+
+    func makeNSView(context: Context) -> NSView {
+        NSView(frame: .zero)
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        guard let window = view.window else { return }
+
+        let targetContentSize = NSSize(width: contentSize.width, height: contentSize.height)
+        let currentContentSize = window.contentRect(forFrameRect: window.frame).size
+        if abs(currentContentSize.width - targetContentSize.width) > 0.5
+            || abs(currentContentSize.height - targetContentSize.height) > 0.5 {
+            window.setContentSize(targetContentSize)
+        }
+
+        let fixedFrameSize = window.frame.size
+        if window.minSize != fixedFrameSize {
+            window.minSize = fixedFrameSize
+        }
+        if window.maxSize != fixedFrameSize {
+            window.maxSize = fixedFrameSize
+        }
+
+        guard let visibleFrame = (window.screen ?? NSScreen.main)?.visibleFrame else { return }
+
+        var origin = window.frame.origin
+        origin.x = min(max(origin.x, visibleFrame.minX), visibleFrame.maxX - fixedFrameSize.width)
+        origin.y = min(max(origin.y, visibleFrame.minY), visibleFrame.maxY - fixedFrameSize.height)
+        if origin != window.frame.origin {
+            window.setFrameOrigin(origin)
+        }
     }
 }
 

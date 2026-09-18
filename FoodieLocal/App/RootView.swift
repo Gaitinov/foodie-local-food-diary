@@ -48,6 +48,14 @@ struct RootView: View {
         }
         .frame(width: MobileMacLayout.windowWidth, height: MobileMacLayout.windowHeight)
         .background(Color(nsColor: .windowBackgroundColor))
+        .background(
+            MobileMacWindowConfigurator(
+                contentSize: CGSize(
+                    width: MobileMacLayout.windowWidth,
+                    height: MobileMacLayout.windowHeight
+                )
+            )
+        )
 #else
         TabView {
             TodayView()

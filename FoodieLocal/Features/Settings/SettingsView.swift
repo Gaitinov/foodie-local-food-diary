@@ -9,6 +9,10 @@ struct SettingsView: View {
     @State private var protein = "140"
     @State private var fat = "70"
     @State private var carbs = "250"
+    @State private var geminiAPIKey = ""
+    @State private var hasGeminiAPIKey = false
+    @State private var geminiKeyMessage: String?
+    @State private var geminiKeyMessageIsError = false
     @State private var message: String?
     @State private var messageIsError = false
 
@@ -20,82 +24,62 @@ struct SettingsView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                    macSettingsSection("AI Provider") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Статус")
-                                Spacer(minLength: 8)
-                                Text("Не подключено")
-                                    .foregroundStyle(.secondary)
-                            }
-
-                            Text("Gemini подключится на следующем этапе. Дневник и ручной ввод уже работают без интернета.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                        macSettingsSection("AI Provider") {
+                            aiProviderContent
                         }
-                    }
 
-                    macSettingsSection("Дневные цели") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            macGoalField("Калории", text: $calories, unit: "ккал")
-                            macGoalField("Белки", text: $protein, unit: "г")
-                            macGoalField("Жиры", text: $fat, unit: "г")
-                            macGoalField("Углеводы", text: $carbs, unit: "г")
+                        macSettingsSection("Дневные цели") {
+                            VStack(alignment: .leading, spacing: 12) {
+                                macGoalField("Калории", text: $calories, unit: "ккал")
+                                macGoalField("Белки", text: $protein, unit: "г")
+                                macGoalField("Жиры", text: $fat, unit: "г")
+                                macGoalField("Углеводы", text: $carbs, unit: "г")
 
-                            if let message {
-                                Text(message)
+                                if let message {
+                                    Text(message)
+                                        .font(.footnote)
+                                        .foregroundStyle(messageIsError ? .red : .green)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+
+                                Text("Цели применяются к прогрессу на экранах дневника и истории.")
                                     .font(.footnote)
-                                    .foregroundStyle(messageIsError ? .red : .green)
+                                    .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-
-                            Text("Цели применяются к прогрессу на экранах дневника и истории.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
                         }
-                    }
 
-                    macSettingsSection("Приватность") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 10) {
-                                Image(systemName: "lock.fill")
-                                    .foregroundStyle(.secondary)
-                                Text("Сохранять фотографии еды")
-                                Spacer(minLength: 8)
-                                Text("Недоступно")
+                        macSettingsSection("Приватность") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Label("Фотографии сохраняются после подтверждения", systemImage: "lock.fill")
+                                Text("Изображение сохраняется локально вместе с подтверждённой записью.")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Text("Настройка появится вместе с AI-анализом фотографий.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
                         }
-                    }
 
-                    macSettingsSection("О приложении") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Foodie Local")
-                                Spacer(minLength: 8)
-                                Text("MVP")
+                        macSettingsSection("О приложении") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text("Foodie Local")
+                                    Spacer(minLength: 8)
+                                    Text("MVP")
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                Text("AI-оценка пищевой ценности является приблизительной и не является медицинской рекомендацией.")
+                                    .font(.footnote)
                                     .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-
-                            Text("AI-оценка пищевой ценности является приблизительной и не является медицинской рекомендацией.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
                         }
-                    }
 
-                    MobileMacPrimaryButton(title: "Сохранить") {
-                        saveGoals()
+                        MobileMacPrimaryButton(title: "Сохранить цели") {
+                            saveGoals()
+                        }
+                        .padding(.top, 2)
                     }
-                    .padding(.top, 2)
-                }
                     .padding(.horizontal, 16)
                     .padding(.top, 16)
                     .padding(.bottom, 24)
@@ -106,8 +90,22 @@ struct SettingsView: View {
 #else
             Form {
                 Section {
-                    LabeledContent("Статус", value: "Не подключено")
-                    Text("Gemini подключится на следующем этапе. Дневник и ручной ввод уже работают без интернета.")
+                    LabeledContent("Статус", value: hasGeminiAPIKey ? "Подключено" : "Не подключено")
+                    SecureField("Gemini API key", text: $geminiAPIKey)
+                    Button("Сохранить ключ") {
+                        saveGeminiAPIKey()
+                    }
+                    if hasGeminiAPIKey {
+                        Button("Удалить ключ", role: .destructive) {
+                            deleteGeminiAPIKey()
+                        }
+                    }
+                    if let geminiKeyMessage {
+                        Text(geminiKeyMessage)
+                            .font(.footnote)
+                            .foregroundStyle(geminiKeyMessageIsError ? .red : .green)
+                    }
+                    Text("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото в Gemini.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } header: {
@@ -132,9 +130,8 @@ struct SettingsView: View {
                 }
 
                 Section("Приватность") {
-                    Toggle("Сохранять фотографии еды", isOn: .constant(false))
-                        .disabled(true)
-                    Text("Настройка появится вместе с AI-анализом фотографий.")
+                    Label("Фотографии сохраняются после подтверждения", systemImage: "lock.fill")
+                    Text("Изображение сохраняется локально вместе с подтверждённой записью.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -152,17 +149,67 @@ struct SettingsView: View {
 #if os(iOS)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Сохранить") {
+                Button("Сохранить цели") {
                     saveGoals()
                 }
                 .fontWeight(.semibold)
             }
         }
 #endif
-        .onAppear(perform: loadGoals)
+        .onAppear {
+            loadGoals()
+            loadGeminiAPIKeyStatus()
+        }
     }
 
 #if os(macOS)
+    private var aiProviderContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Статус")
+                Spacer(minLength: 8)
+                Text(hasGeminiAPIKey ? "Подключено" : "Не подключено")
+                    .foregroundStyle(hasGeminiAPIKey ? .green : .secondary)
+            }
+
+            SecureField("Gemini API key", text: $geminiAPIKey)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 12)
+                .frame(height: 42)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(.quaternary, lineWidth: 1)
+                }
+
+            HStack(spacing: 8) {
+                Button("Сохранить ключ") {
+                    saveGeminiAPIKey()
+                }
+                .buttonStyle(.borderedProminent)
+
+                if hasGeminiAPIKey {
+                    Button("Удалить", role: .destructive) {
+                        deleteGeminiAPIKey()
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+
+            if let geminiKeyMessage {
+                Text(geminiKeyMessage)
+                    .font(.footnote)
+                    .foregroundStyle(geminiKeyMessageIsError ? .red : .green)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Text("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото в Gemini.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     @ViewBuilder
     private func macSettingsSection<Content: View>(
         _ title: String,
@@ -237,9 +284,52 @@ struct SettingsView: View {
         }
     }
 
+    private func loadGeminiAPIKeyStatus() {
+        do {
+            hasGeminiAPIKey = try KeychainStore.default.read()?.isEmpty == false
+        } catch {
+            hasGeminiAPIKey = false
+            geminiKeyMessage = "Не удалось проверить Keychain."
+            geminiKeyMessageIsError = true
+        }
+    }
+
+    private func saveGeminiAPIKey() {
+        let trimmedKey = geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKey.isEmpty else {
+            geminiKeyMessage = "Введите API key."
+            geminiKeyMessageIsError = true
+            return
+        }
+
+        do {
+            try KeychainStore.default.save(trimmedKey)
+            geminiAPIKey = ""
+            hasGeminiAPIKey = true
+            geminiKeyMessage = "Ключ сохранён в Keychain."
+            geminiKeyMessageIsError = false
+        } catch {
+            geminiKeyMessage = "Не удалось сохранить ключ в Keychain."
+            geminiKeyMessageIsError = true
+        }
+    }
+
+    private func deleteGeminiAPIKey() {
+        do {
+            try KeychainStore.default.delete()
+            geminiAPIKey = ""
+            hasGeminiAPIKey = false
+            geminiKeyMessage = "Ключ удалён."
+            geminiKeyMessageIsError = false
+        } catch {
+            geminiKeyMessage = "Не удалось удалить ключ из Keychain."
+            geminiKeyMessageIsError = true
+        }
+    }
+
     private func nonNegative(_ text: String, title: String) -> Double? {
-        guard let value = FoodieNumberParser.double(from: text), value >= 0 else {
-            message = "Укажите неотрицательное значение \(title)."
+        guard let value = FoodieNumberParser.double(from: text), value.isFinite, value >= 0 else {
+            message = "Укажите неотрицательное значение (\(title))."
             messageIsError = true
             return nil
         }

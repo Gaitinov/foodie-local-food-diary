@@ -262,3 +262,287 @@ final class OfflinePersistenceTests: XCTestCase {
         try body(container)
     }
 }
+
+final class MealDraftContractTests: XCTestCase {
+    func testMealDraftDecodesStrictJSONAndRoundTrips() throws {
+        let json = """
+        {
+          "schema_version": 1,
+          "dish_name": "Овсянка с ягодами",
+          "estimated_weight_grams": 280,
+          "calories": 360,
+          "protein_grams": 12,
+          "fat_grams": null,
+          "carbs_grams": 58,
+          "components": [
+            {
+              "name": "Овсянка",
+              "estimated_grams": 240,
+              "calories": 320,
+              "protein_grams": 10,
+              "fat_grams": null,
+              "carbs_grams": 52
+            }
+          ],
+          "confidence": "medium",
+          "uncertainties": ["Точный состав молока не виден"],
+          "notes": "Оценка по видимой порции"
+        }
+        """
+
+        let draft = try JSONDecoder().decode(MealDraft.self, from: Data(json.utf8))
+
+        XCTAssertEqual(draft.schemaVersion, 1)
+        XCTAssertEqual(draft.dishName, "Овсянка с ягодами")
+        XCTAssertEqual(draft.calories, 360)
+        XCTAssertNil(draft.fatGrams)
+        XCTAssertEqual(draft.components.count, 1)
+
+        let encoded = try JSONEncoder().encode(draft)
+        let decodedAgain = try JSONDecoder().decode(MealDraft.self, from: encoded)
+        XCTAssertEqual(decodedAgain, draft)
+    }
+
+    func testMealDraftRejectsUnknownFieldsAndNegativeValues() throws {
+        let unknownFieldJSON = """
+        {
+          "schema_version": 1,
+          "dish_name": "Суп",
+          "estimated_weight_grams": null,
+          "calories": 100,
+          "protein_grams": null,
+          "fat_grams": null,
+          "carbs_grams": null,
+          "components": [],
+          "confidence": "low",
+          "uncertainties": [],
+          "notes": "",
+          "unexpected": true
+        }
+        """
+        XCTAssertThrowsError(try JSONDecoder().decode(MealDraft.self, from: Data(unknownFieldJSON.utf8)))
+
+        let negativeValueJSON = """
+        {
+          "schema_version": 1,
+          "dish_name": "Суп",
+          "estimated_weight_grams": null,
+          "calories": -1,
+          "protein_grams": null,
+          "fat_grams": null,
+          "carbs_grams": null,
+          "components": [],
+          "confidence": "low",
+          "uncertainties": [],
+          "notes": ""
+        }
+        """
+        XCTAssertThrowsError(try JSONDecoder().decode(MealDraft.self, from: Data(negativeValueJSON.utf8)))
+    }
+}
+
+final class GeminiProviderTests: XCTestCase {
+    func testProviderSendsImagePromptAndStructuredResponseConfiguration() async throws {
+        let modelJSON = """
+        {"schema_version":1,"dish_name":"Салат","estimated_weight_grams":null,"calories":120,"protein_grams":null,"fat_grams":null,"carbs_grams":null,"components":[],"confidence":"low","uncertainties":["Размер порции неизвестен"],"notes":""}
+        """
+        let responseObject: [String: Any] = [
+            "candidates": [[
+                "content": [
+                    "parts": [
+                        ["thought": true, "text": "internal reasoning that must not be parsed"],
+                        ["text": modelJSON]
+                    ]
+                ]
+            ]]
+        ]
+        let responseData = try JSONSerialization.data(withJSONObject: responseObject)
+        let transport = RecordingHTTPTransport(
+            data: responseData,
+            statusCode: 200
+        )
+        let provider = GeminiProvider(
+            apiKeyStore: StubAPIKeyStore(value: "test-key"),
+            httpTransport: transport,
+            endpointBaseURL: URL(string: "https://example.com/v1beta")!
+        )
+
+        let draft = try await provider.analyzeMealPhoto(
+            data: Data([0xFF, 0xD8, 0xFF, 0x00]),
+            mimeType: "image/jpeg"
+        )
+
+        XCTAssertEqual(draft.dishName, "Салат")
+        XCTAssertEqual(draft.calories, 120)
+        XCTAssertEqual(transport.lastRequest?.value(forHTTPHeaderField: "x-goog-api-key"), "test-key")
+        XCTAssertNil(transport.lastRequest?.url?.query)
+
+        let body = try XCTUnwrap(transport.lastRequest?.httpBody)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let contents = try XCTUnwrap(object["contents"] as? [[String: Any]])
+        let parts = try XCTUnwrap(contents.first?["parts"] as? [[String: Any]])
+        let inlinePart = try XCTUnwrap(parts.first { $0["inline_data"] != nil })
+        let inlineData = try XCTUnwrap(inlinePart["inline_data"] as? [String: Any])
+        XCTAssertEqual(inlineData["mime_type"] as? String, "image/jpeg")
+        XCTAssertEqual(inlineData["data"] as? String, Data([0xFF, 0xD8, 0xFF, 0x00]).base64EncodedString())
+        let promptPart = try XCTUnwrap(parts.first { $0["text"] != nil })
+        XCTAssertTrue((promptPart["text"] as? String)?.contains("только один JSON-объект") == true)
+
+        let generationConfig = try XCTUnwrap(object["generationConfig"] as? [String: Any])
+        XCTAssertEqual(generationConfig["responseMimeType"] as? String, "application/json")
+        XCTAssertEqual((generationConfig["temperature"] as? NSNumber)?.doubleValue, 0)
+        let thinkingConfig = try XCTUnwrap(generationConfig["thinkingConfig"] as? [String: Any])
+        XCTAssertEqual(thinkingConfig["includeThoughts"] as? Bool, false)
+        XCTAssertEqual(thinkingConfig["thinkingLevel"] as? String, "low")
+        let schema = try XCTUnwrap(generationConfig["responseJsonSchema"] as? [String: Any])
+        XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
+    }
+
+    func testProviderSurfacesGeminiRequestErrorMessage() async throws {
+        let responseJSON = """
+        {"error":{"message":"Invalid JSON payload received."}}
+        """
+        let provider = GeminiProvider(
+            apiKeyStore: StubAPIKeyStore(value: "test-key"),
+            httpTransport: RecordingHTTPTransport(data: Data(responseJSON.utf8), statusCode: 400),
+            endpointBaseURL: URL(string: "https://example.com/v1beta")!
+        )
+
+        do {
+            _ = try await provider.analyzeMealPhoto(data: Data([0xFF, 0xD8, 0xFF]), mimeType: "image/jpeg")
+            XCTFail("HTTP errors should be surfaced")
+        } catch let error as AIProviderError {
+            XCTAssertEqual(
+                error,
+                .requestFailed(statusCode: 400, message: "Invalid JSON payload received.")
+            )
+        }
+    }
+
+    func testProviderRejectsNonContractResponse() async throws {
+        let responseJSON = """
+        {"candidates":[{"content":{"parts":[{"text":"not json"}]}}]}
+        """
+        let provider = GeminiProvider(
+            apiKeyStore: StubAPIKeyStore(value: "test-key"),
+            httpTransport: RecordingHTTPTransport(data: Data(responseJSON.utf8), statusCode: 200),
+            endpointBaseURL: URL(string: "https://example.com/v1beta")!
+        )
+
+        do {
+            _ = try await provider.analyzeMealPhoto(data: Data([0xFF, 0xD8, 0xFF]), mimeType: "image/jpeg")
+            XCTFail("Malformed model output should be rejected")
+        } catch let error as AIProviderError {
+            XCTAssertEqual(error, .responseDecodingFailed)
+        }
+    }
+}
+
+final class KeychainStoreTests: XCTestCase {
+    func testKeychainRoundTrip() throws {
+        let store = KeychainStore(
+            service: "com.example.FoodieLocal.tests.\(UUID().uuidString)",
+            account: "test-key"
+        )
+        defer { try? store.delete() }
+
+        XCTAssertNil(try store.read())
+        try store.save("round-trip-test")
+        XCTAssertEqual(try store.read(), "round-trip-test")
+        try store.delete()
+        XCTAssertNil(try store.read())
+    }
+}
+
+@MainActor
+final class PhotoAIMealPersistenceTests: XCTestCase {
+    func testConfirmedPhotoDraftCreatesPhotoAIMealAndComponent() throws {
+        let container = try ModelContainer(
+            for: Schema([MealEntry.self, FoodComponent.self, DailyGoals.self]),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+        )
+        let draft = try MealDraft(
+            dishName: "Курица с рисом",
+            estimatedWeightGrams: 420,
+            calories: 670,
+            proteinGrams: 48,
+            fatGrams: 20,
+            carbsGrams: 72,
+            components: [
+                MealComponentDraft(
+                    name: "Курица",
+                    estimatedGrams: 180,
+                    calories: 300,
+                    proteinGrams: 40,
+                    fatGrams: 10,
+                    carbsGrams: 0
+                )
+            ],
+            confidence: .medium,
+            notes: "Проверить размер порции"
+        )
+
+        let meal = try MealEntryFactory.makePhotoAIEntry(
+            from: draft,
+            mealType: .lunch,
+            consumedAt: Date(timeIntervalSince1970: 1_000),
+            imageLocalPath: "MealPhotos/test.jpg",
+            providerName: "Gemini 3.5 Flash-Lite"
+        )
+        let context = container.mainContext
+        context.insert(meal)
+        try context.save()
+
+        let meals = try context.fetch(FetchDescriptor<MealEntry>())
+        let savedMeal = try XCTUnwrap(meals.first)
+        XCTAssertEqual(savedMeal.source, .photoAI)
+        XCTAssertEqual(savedMeal.aiProvider, "Gemini 3.5 Flash-Lite")
+        XCTAssertEqual(savedMeal.imageLocalPath, "MealPhotos/test.jpg")
+        XCTAssertEqual(savedMeal.components.first?.name, "Курица")
+        XCTAssertEqual(savedMeal.components.first?.meal?.id, savedMeal.id)
+    }
+
+    func testMealPhotoStoreWritesAndRemovesLocalPhoto() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FoodieLocalPhotoStore-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+        let store = MealPhotoStore(rootURL: rootURL)
+
+        let relativePath = try store.save(data: Data([0xFF, 0xD8, 0xFF]), mimeType: "image/jpeg")
+        let photoURL = rootURL.appendingPathComponent(relativePath)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: photoURL.path))
+
+        try store.remove(relativePath: relativePath)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photoURL.path))
+    }
+}
+
+private struct StubAPIKeyStore: APIKeyStore {
+    let value: String?
+
+    func read() throws -> String? { value }
+    func save(_ value: String) throws {}
+    func delete() throws {}
+}
+
+private final class RecordingHTTPTransport: AIHTTPTransport {
+    let data: Data
+    let statusCode: Int
+    private(set) var lastRequest: URLRequest?
+
+    init(data: Data, statusCode: Int) {
+        self.data = data
+        self.statusCode = statusCode
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        lastRequest = request
+        let response = HTTPURLResponse(
+            url: request.url ?? URL(string: "https://example.com")!,
+            statusCode: statusCode,
+            httpVersion: nil,
+            headerFields: nil
+        )!
+        return (data, response)
+    }
+}

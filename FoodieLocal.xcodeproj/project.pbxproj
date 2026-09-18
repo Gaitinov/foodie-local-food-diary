@@ -22,6 +22,13 @@
 		A1000000000000000000000C /* PreviewData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C /* PreviewData.swift */; };
 		A10000000000000000000014 /* MobileMacComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* MobileMacComponents.swift */; };
 		A10000000000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000015 /* Assets.xcassets */; };
+		A10000000000000000000016 /* AIProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000016 /* AIProvider.swift */; };
+		A10000000000000000000017 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000017 /* KeychainStore.swift */; };
+		A10000000000000000000018 /* MealDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000018 /* MealDraft.swift */; };
+		A10000000000000000000019 /* GeminiPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000019 /* GeminiPrompt.swift */; };
+		A1000000000000000000001A /* GeminiProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001A /* GeminiProvider.swift */; };
+		A1000000000000000000001B /* MealPhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001B /* MealPhotoStore.swift */; };
+		A1000000000000000000001C /* PhotoMealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001C /* PhotoMealView.swift */; };
 		A1000000000000000000000D /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000D /* TodayView.swift */; };
 		A1000000000000000000000E /* AddMealSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000E /* AddMealSheet.swift */; };
 		A1000000000000000000000F /* ManualMealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000F /* ManualMealView.swift */; };
@@ -57,6 +64,13 @@
 		A2000000000000000000000C /* PreviewData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewData.swift; sourceTree = "<group>"; };
 		A20000000000000000000014 /* MobileMacComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileMacComponents.swift; sourceTree = "<group>"; };
 		A20000000000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A20000000000000000000016 /* AIProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIProvider.swift; sourceTree = "<group>"; };
+		A20000000000000000000017 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		A20000000000000000000018 /* MealDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealDraft.swift; sourceTree = "<group>"; };
+		A20000000000000000000019 /* GeminiPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiPrompt.swift; sourceTree = "<group>"; };
+		A2000000000000000000001A /* GeminiProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiProvider.swift; sourceTree = "<group>"; };
+		A2000000000000000000001B /* MealPhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPhotoStore.swift; sourceTree = "<group>"; };
+		A2000000000000000000001C /* PhotoMealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMealView.swift; sourceTree = "<group>"; };
 		A2000000000000000000000D /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		A2000000000000000000000E /* AddMealSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddMealSheet.swift; sourceTree = "<group>"; };
 		A2000000000000000000000F /* ManualMealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualMealView.swift; sourceTree = "<group>"; };
@@ -91,6 +105,7 @@
 			children = (
 				C20000000000000000000002 /* App */,
 				C20000000000000000000003 /* Models */,
+				C2000000000000000000000B /* AI */,
 				C20000000000000000000004 /* Features */,
 				C20000000000000000000005 /* Shared */,
 				A20000000000000000000015 /* Assets.xcassets */,
@@ -117,6 +132,19 @@
 				A20000000000000000000007 /* DailyGoals.swift */,
 			);
 			path = Models;
+			 sourceTree = "<group>";
+		};
+		C2000000000000000000000B /* AI */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000016 /* AIProvider.swift */,
+				A20000000000000000000017 /* KeychainStore.swift */,
+				A20000000000000000000018 /* MealDraft.swift */,
+				A20000000000000000000019 /* GeminiPrompt.swift */,
+				A2000000000000000000001A /* GeminiProvider.swift */,
+				A2000000000000000000001B /* MealPhotoStore.swift */,
+			);
+			path = AI;
 			sourceTree = "<group>";
 		};
 		C20000000000000000000004 /* Features */ = {
@@ -158,6 +186,7 @@
 			children = (
 				A2000000000000000000000E /* AddMealSheet.swift */,
 				A2000000000000000000000F /* ManualMealView.swift */,
+				A2000000000000000000001C /* PhotoMealView.swift */,
 			);
 			path = AddMeal;
 			sourceTree = "<group>";
@@ -325,9 +354,16 @@
 				A1000000000000000000000B /* MealRowView.swift in Sources */,
 				A1000000000000000000000C /* PreviewData.swift in Sources */,
 				A10000000000000000000014 /* MobileMacComponents.swift in Sources */,
+				A10000000000000000000016 /* AIProvider.swift in Sources */,
+				A10000000000000000000017 /* KeychainStore.swift in Sources */,
+				A10000000000000000000018 /* MealDraft.swift in Sources */,
+				A10000000000000000000019 /* GeminiPrompt.swift in Sources */,
+				A1000000000000000000001A /* GeminiProvider.swift in Sources */,
+				A1000000000000000000001B /* MealPhotoStore.swift in Sources */,
 				A1000000000000000000000D /* TodayView.swift in Sources */,
 				A1000000000000000000000E /* AddMealSheet.swift in Sources */,
 				A1000000000000000000000F /* ManualMealView.swift in Sources */,
+				A1000000000000000000001C /* PhotoMealView.swift in Sources */,
 				A10000000000000000000010 /* MealDetailView.swift in Sources */,
 				A10000000000000000000011 /* HistoryView.swift in Sources */,
 				A10000000000000000000012 /* SettingsView.swift in Sources */,

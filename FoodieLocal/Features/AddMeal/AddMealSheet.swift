@@ -17,15 +17,22 @@ struct AddMealSheet: View {
                     .font(.title.bold())
 #endif
 
-                Text("Выберите способ добавления. Ручной ввод доступен полностью offline.")
+                Text("Выберите способ добавления. Фото требует Gemini API key, ручной ввод работает offline.")
                     .foregroundStyle(.secondary)
 
                 VStack(spacing: 12) {
-                    unavailableButton(
-                        title: "Фото",
-                        subtitle: "Распознать блюдо",
-                        systemImage: "camera.fill"
-                    )
+                    NavigationLink {
+                        PhotoMealView {
+                            dismiss()
+                        }
+                    } label: {
+                        AddMealOptionLabel(
+                            title: "Фото",
+                            subtitle: "Распознать блюдо и проверить результат",
+                            systemImage: "camera.fill"
+                        )
+                    }
+                    .buttonStyle(.plain)
 
                     unavailableButton(
                         title: "Описание",
