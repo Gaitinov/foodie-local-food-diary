@@ -1,0 +1,15 @@
+.DS_Store
+
+# Xcode user and build state
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+FoodieLocalRunning.png
+
+# Local secrets and credentials
+.env
+.env.*
+*.p12
+*.pem
+*.key
