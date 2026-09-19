@@ -13,16 +13,19 @@ struct PhotoMealView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
-    let provider: any AIProvider
+    let provider: (any AIProvider)?
     let onSaved: () -> Void
 
+    @AppStorage(PhotoAIProviderChoice.defaultsKey) private var selectedProvider: PhotoAIProviderChoice = .gemini
+    @State private var appleAvailability = AppleIntelligenceAvailability.current
+    @StateObject private var analysis = PhotoAnalysisState()
     @State private var selectedItem: PhotosPickerItem?
     @State private var selectedImageData: Data?
     @State private var selectedMimeType: String?
-    @State private var form = MealDraftEditorState.empty
-    @State private var uncertainties: [String] = []
-    @State private var isDraftReady = false
-    @State private var isAnalyzing = false
+    @State private var photoLoadTask: Task<Void, Never>?
+    @State private var isLoadingPhoto = false
+    @State private var isRestartPresented = false
+    @State private var didSave = false
     @State private var errorMessage: String?
     @State private var isErrorPresented = false
     @State private var isSaveConfirmationPresented = false
@@ -36,8 +39,15 @@ struct PhotoMealView: View {
         provider: (any AIProvider)? = nil,
         onSaved: @escaping () -> Void = {}
     ) {
-        self.provider = provider ?? GeminiProvider()
+        self.provider = provider
         self.onSaved = onSaved
+    }
+
+    private var isDraftReady: Bool { analysis.isDraftReady }
+    private var isAnalyzing: Bool { analysis.isAnalyzing }
+    private var canAnalyze: Bool {
+        selectedImageData != nil && selectedMimeType != nil && !isAnalyzing && !isLoadingPhoto
+            && (provider != nil || selectedProvider != .appleIntelligence || appleAvailability == .available)
     }
 
     var body: some View {
@@ -70,6 +80,7 @@ struct PhotoMealView: View {
                         MobileMacPrimaryButton(title: "Подтвердить и сохранить") {
                             save()
                         }
+                        .disabled(isLoadingPhoto || isAnalyzing || didSave)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .background(.thinMaterial)
@@ -91,13 +102,32 @@ struct PhotoMealView: View {
                         save()
                     }
                     .fontWeight(.semibold)
-                    .disabled(!isDraftReady || isAnalyzing)
+                    .disabled(!isDraftReady || isAnalyzing || isLoadingPhoto || didSave)
                 }
             }
 #endif
         }
         .onChange(of: selectedItem) { _, item in
             loadPhoto(from: item)
+        }
+        .onChange(of: selectedProvider) { _, _ in
+            analysis.cancel()
+            appleAvailability = .current
+        }
+        .onChange(of: analysis.failure) { _, failure in
+            guard let failure else { return }
+            errorMessage = failure.message
+            isErrorPresented = true
+            appleAvailability = .current
+        }
+        .onDisappear {
+            analysis.cancel()
+            photoLoadTask?.cancel()
+            isLoadingPhoto = false
+        }
+        .confirmationDialog("Discard this draft and analyze again?", isPresented: $isRestartPresented) {
+            Button("Discard draft", role: .destructive) { analysis.resetDraft() }
+            Button("Отмена", role: .cancel) {}
         }
         .alert("Не удалось выполнить действие", isPresented: $isErrorPresented) {
             Button("Понятно", role: .cancel) {}
@@ -156,6 +186,7 @@ struct PhotoMealView: View {
                         selectedImageData == nil ? "Выбрать фото блюда" : "Заменить фото блюда"
                     )
                 )
+                .disabled(isAnalyzing || isLoadingPhoto || didSave)
 
 #if os(macOS)
                 Button {
@@ -166,7 +197,12 @@ struct PhotoMealView: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityLabel("Выбрать файл изображения на Mac")
+                .disabled(isAnalyzing || isLoadingPhoto || didSave)
 #endif
+                if isLoadingPhoto {
+                    ProgressView("Loading photo…")
+                        .font(.footnote)
+                }
             }
         }
     }
@@ -174,7 +210,12 @@ struct PhotoMealView: View {
     private var analyzeSection: some View {
         formSection("2. Распознавание") {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Gemini сформирует черновик. Запись не сохранится, пока вы не проверите и не подтвердите результат.")
+                if provider == nil {
+                    AIProviderPicker(selection: $selectedProvider, appleAvailability: $appleAvailability)
+                        .disabled(isAnalyzing || isLoadingPhoto)
+                }
+
+                Text("AI creates an editable draft. Nothing is saved until you review and confirm it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -192,8 +233,13 @@ struct PhotoMealView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(selectedImageData == nil || selectedMimeType == nil || isAnalyzing)
-                .accessibilityHint("Отправляет выбранное фото в Gemini и создаёт редактируемый черновик")
+                .disabled(!canAnalyze)
+                .accessibilityHint("Analyzes the photo using the selected provider and creates an editable draft")
+
+                if isAnalyzing {
+                    Button("Cancel analysis") { analysis.cancel() }
+                        .buttonStyle(.bordered)
+                }
             }
         }
     }
@@ -201,33 +247,42 @@ struct PhotoMealView: View {
     private var draftSection: some View {
         formSection("3. Проверьте и исправьте") {
             VStack(alignment: .leading, spacing: 14) {
+                Label(analysis.draftProviderName ?? "", systemImage: "sparkles")
+                    .font(.subheadline.weight(.semibold))
+
                 Text("Результат приблизительный. Исправьте значения перед сохранением.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                mealDraftField("Название блюда", text: $form.name)
-                mealDraftField("Вес порции, г", text: $form.weight)
-                nutritionField("Калории", text: $form.calories, unit: "ккал")
-                nutritionField("Белки", text: $form.protein, unit: "г")
-                nutritionField("Жиры", text: $form.fat, unit: "г")
-                nutritionField("Углеводы", text: $form.carbs, unit: "г")
+                if analysis.form.calories.isEmpty {
+                    Text("Enter calories before saving the meal.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                mealDraftField("Название блюда", text: $analysis.form.name)
+                mealDraftField("Вес порции, г", text: $analysis.form.weight)
+                nutritionField("Калории", text: $analysis.form.calories, unit: "ккал")
+                nutritionField("Белки", text: $analysis.form.protein, unit: "г")
+                nutritionField("Жиры", text: $analysis.form.fat, unit: "г")
+                nutritionField("Углеводы", text: $analysis.form.carbs, unit: "г")
 
                 mealTypeField
                 consumedAtField
 
-                if !form.components.isEmpty {
+                if !analysis.form.components.isEmpty {
                     Text("Компоненты")
                         .font(.headline)
                         .padding(.top, 4)
 
-                    ForEach($form.components) { $component in
+                    ForEach($analysis.form.components) { $component in
                         componentEditor($component)
                     }
                 }
 
                 Button {
-                    form.components.append(.empty)
+                    analysis.form.components.append(.empty)
                 } label: {
                     Label("Добавить компонент", systemImage: "plus.circle")
                 }
@@ -235,17 +290,17 @@ struct PhotoMealView: View {
 
                 Text("Заметка")
                     .font(.headline)
-                TextEditor(text: $form.notes)
+                TextEditor(text: $analysis.form.notes)
                     .frame(minHeight: 70)
                     .padding(8)
                     .background(fieldBackground)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                if !uncertainties.isEmpty {
+                if !analysis.uncertainties.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Что осталось неопределённым")
                             .font(.headline)
-                        ForEach(uncertainties, id: \.self) { uncertainty in
+                        ForEach(Array(analysis.uncertainties.enumerated()), id: \.offset) { _, uncertainty in
                             Label(uncertainty, systemImage: "info.circle")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
@@ -253,6 +308,9 @@ struct PhotoMealView: View {
                     }
                 }
 
+                Button("Analyze again") { isRestartPresented = true }
+                    .buttonStyle(.bordered)
+                    .disabled(didSave)
             }
         }
     }
@@ -269,7 +327,7 @@ struct PhotoMealView: View {
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Удалить", role: .destructive) {
-                    form.components.removeAll { $0.id == component.wrappedValue.id }
+                    analysis.form.components.removeAll { $0.id == component.wrappedValue.id }
                 }
                 .buttonStyle(.borderless)
             }
@@ -388,19 +446,20 @@ struct PhotoMealView: View {
 
     private func loadPhoto(from item: PhotosPickerItem?) {
         guard let item else { return }
-        Task {
+        photoLoadTask?.cancel()
+        analysis.cancel()
+        isLoadingPhoto = true
+        photoLoadTask = Task { @MainActor in
+            defer { if !Task.isCancelled { isLoadingPhoto = false } }
             do {
                 guard let data = try await item.loadTransferable(type: Data.self),
                       let mimeType = MealImageData.mimeType(for: data) else {
                     throw AIProviderError.invalidImage
                 }
-                await MainActor.run {
-                    applyLoadedPhoto(data: data, mimeType: mimeType)
-                }
+                try Task.checkCancellation()
+                applyLoadedPhoto(data: data, mimeType: mimeType)
             } catch {
-                await MainActor.run {
-                    present(error)
-                }
+                if !Task.isCancelled { present(error) }
             }
         }
     }
@@ -420,10 +479,14 @@ struct PhotoMealView: View {
     }
 
     private func loadPhoto(from url: URL) {
+        photoLoadTask?.cancel()
+        analysis.cancel()
+        isLoadingPhoto = true
         let hasSecurityScopedAccess = url.startAccessingSecurityScopedResource()
 
-        Task {
+        photoLoadTask = Task { @MainActor in
             defer {
+                if !Task.isCancelled { isLoadingPhoto = false }
                 if hasSecurityScopedAccess {
                     url.stopAccessingSecurityScopedResource()
                 }
@@ -434,17 +497,14 @@ struct PhotoMealView: View {
                     try Data(contentsOf: url, options: [.mappedIfSafe])
                 }.value
 
+                try Task.checkCancellation()
                 guard let mimeType = MealImageData.mimeType(for: data) else {
                     throw AIProviderError.invalidImage
                 }
 
-                await MainActor.run {
-                    applyLoadedPhoto(data: data, mimeType: mimeType)
-                }
+                applyLoadedPhoto(data: data, mimeType: mimeType)
             } catch {
-                await MainActor.run {
-                    present(error)
-                }
+                if !Task.isCancelled { present(error) }
             }
         }
     }
@@ -453,43 +513,28 @@ struct PhotoMealView: View {
     private func applyLoadedPhoto(data: Data, mimeType: String) {
         selectedImageData = data
         selectedMimeType = mimeType
-        form = .empty
-        uncertainties = []
-        isDraftReady = false
+        analysis.resetDraft()
+        didSave = false
         errorMessage = nil
     }
 
     private func analyze() {
         guard let data = selectedImageData, let mimeType = selectedMimeType else { return }
-        isAnalyzing = true
+        guard !isAnalyzing, !isLoadingPhoto else { return }
         errorMessage = nil
-
-        Task {
-            do {
-                let draft = try await provider.analyzeMealPhoto(data: data, mimeType: mimeType)
-                await MainActor.run {
-                    form = MealDraftEditorState(draft: draft)
-                    uncertainties = draft.uncertainties
-                    isDraftReady = true
-                    isAnalyzing = false
-                }
-            } catch {
-                await MainActor.run {
-                    isAnalyzing = false
-                    present(error)
-                }
-            }
-        }
+        analysis.analyze(data: data, mimeType: mimeType, provider: provider ?? selectedProvider.makeProvider())
     }
 
     private func save() {
+        guard isDraftReady, !isAnalyzing, !isLoadingPhoto, !didSave,
+              let draftProviderName = analysis.draftProviderName else { return }
         guard let data = selectedImageData, let mimeType = selectedMimeType else {
             present(AIProviderError.invalidImage)
             return
         }
 
         do {
-            let draft = try form.makeDraft()
+            let draft = try analysis.form.makeDraft()
             guard draft.calories != nil else {
                 throw MealDraftError.missingCalories
             }
@@ -500,7 +545,7 @@ struct PhotoMealView: View {
                 mealType: mealType,
                 consumedAt: consumedAt,
                 imageLocalPath: nil,
-                providerName: provider.displayName
+                providerName: draftProviderName
             )
             let imageLocalPath = try photoStore.save(data: data, mimeType: mimeType)
             meal.imageLocalPath = imageLocalPath
@@ -508,6 +553,7 @@ struct PhotoMealView: View {
             modelContext.insert(meal)
             do {
                 try modelContext.save()
+                didSave = true
                 isSaveConfirmationPresented = true
             } catch {
                 modelContext.delete(meal)

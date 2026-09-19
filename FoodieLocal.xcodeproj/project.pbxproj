@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10000000000000000000023 /* AppleIntelligenceProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000023 /* AppleIntelligenceProvider.swift */; };
+		A10000000000000000000024 /* PhotoAIProviderChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000024 /* PhotoAIProviderChoice.swift */; };
+		A10000000000000000000025 /* PhotoAnalysisState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000025 /* PhotoAnalysisState.swift */; };
+		A10000000000000000000026 /* AIProviderPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000026 /* AIProviderPicker.swift */; };
+		B10000000000000000000002 /* AppleIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* AppleIntelligenceTests.swift */; };
+		B10000000000000000000003 /* TestPhotos in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* TestPhotos */; };
 		A10000000000000000000001 /* FoodieLocalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* FoodieLocalApp.swift */; };
 		A10000000000000000000002 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* RootView.swift */; };
 		A10000000000000000000003 /* FoodEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* FoodEnums.swift */; };
@@ -51,6 +57,12 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A20000000000000000000023 /* AppleIntelligenceProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleIntelligenceProvider.swift; sourceTree = "<group>"; };
+		A20000000000000000000024 /* PhotoAIProviderChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAIProviderChoice.swift; sourceTree = "<group>"; };
+		A20000000000000000000025 /* PhotoAnalysisState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAnalysisState.swift; sourceTree = "<group>"; };
+		A20000000000000000000026 /* AIProviderPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIProviderPicker.swift; sourceTree = "<group>"; };
+		B20000000000000000000002 /* AppleIntelligenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleIntelligenceTests.swift; sourceTree = "<group>"; };
+		B20000000000000000000003 /* TestPhotos */ = {isa = PBXFileReference; lastKnownFileType = folder; path = ../FoodieLocal/TestPhotos; sourceTree = "<group>"; };
 		A20000000000000000000001 /* FoodieLocalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodieLocalApp.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* FoodEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodEnums.swift; sourceTree = "<group>"; };
@@ -148,6 +160,8 @@
 			isa = PBXGroup;
 			children = (
 				A20000000000000000000016 /* AIProvider.swift */,
+				A20000000000000000000023 /* AppleIntelligenceProvider.swift */,
+				A20000000000000000000024 /* PhotoAIProviderChoice.swift */,
 				A20000000000000000000017 /* KeychainStore.swift */,
 				A20000000000000000000018 /* MealDraft.swift */,
 				A20000000000000000000019 /* GeminiPrompt.swift */,
@@ -180,6 +194,7 @@
 				A2000000000000000000000C /* PreviewData.swift */,
 				A20000000000000000000014 /* MobileMacComponents.swift */,
 				A2000000000000000000001D /* AppLocalization.swift */,
+				A20000000000000000000026 /* AIProviderPicker.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -198,6 +213,7 @@
 				A2000000000000000000000E /* AddMealSheet.swift */,
 				A2000000000000000000000F /* ManualMealView.swift */,
 				A2000000000000000000001C /* PhotoMealView.swift */,
+				A20000000000000000000025 /* PhotoAnalysisState.swift */,
 			);
 			path = AddMeal;
 			sourceTree = "<group>";
@@ -230,6 +246,8 @@
 			isa = PBXGroup;
 			children = (
 				B20000000000000000000001 /* FoodieLocalTests.swift */,
+				B20000000000000000000002 /* AppleIntelligenceTests.swift */,
+				B20000000000000000000003 /* TestPhotos */,
 			);
 			path = FoodieLocalTests;
 			sourceTree = "<group>";
@@ -343,6 +361,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B10000000000000000000003 /* TestPhotos in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -353,6 +372,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000023 /* AppleIntelligenceProvider.swift in Sources */,
+				A10000000000000000000024 /* PhotoAIProviderChoice.swift in Sources */,
+				A10000000000000000000025 /* PhotoAnalysisState.swift in Sources */,
+				A10000000000000000000026 /* AIProviderPicker.swift in Sources */,
 				A10000000000000000000001 /* FoodieLocalApp.swift in Sources */,
 				A10000000000000000000002 /* RootView.swift in Sources */,
 				A10000000000000000000003 /* FoodEnums.swift in Sources */,
@@ -388,6 +411,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B10000000000000000000002 /* AppleIntelligenceTests.swift in Sources */,
 				B10000000000000000000001 /* FoodieLocalTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

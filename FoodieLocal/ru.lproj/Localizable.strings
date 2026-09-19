@@ -1,3 +1,36 @@
+/* Photo analysis providers */
+"AI Provider" = "AI-провайдер";
+"Cloud analysis · API key required" = "В облаке · нужен API-ключ";
+"On-device recognition · no API key" = "На устройстве · без API-ключа";
+"Apple Intelligence is ready for on-device photo recognition." = "Apple Intelligence готов к распознаванию фото на устройстве.";
+"Photo recognition with Apple Intelligence requires macOS 27 or iOS 27. Use Gemini or manual entry on this system." = "Для распознавания фото через Apple Intelligence нужна macOS 27 или iOS 27. На этой системе используйте Gemini или ручной ввод.";
+"This device does not support Apple Intelligence. Use Gemini or manual entry." = "Это устройство не поддерживает Apple Intelligence. Используйте Gemini или ручной ввод.";
+"Enable Apple Intelligence in system settings, then check again. Gemini and manual entry remain available." = "Включите Apple Intelligence в системных настройках, затем проверьте снова. Gemini и ручной ввод остаются доступны.";
+"The Apple Intelligence model is not ready yet. Check its download in system settings and try again later. You can use Gemini or manual entry now." = "Модель Apple Intelligence пока не готова. Проверьте её загрузку в системных настройках и повторите позже. Сейчас доступны Gemini и ручной ввод.";
+"The installed Apple model does not support images and structured results. Use Gemini or manual entry." = "Установленная модель Apple не поддерживает изображения и структурированный ответ. Используйте Gemini или ручной ввод.";
+"The installed Apple model does not support the English recognition prompt. Use Gemini or manual entry." = "Установленная модель Apple не поддерживает английский промт распознавания. Используйте Gemini или ручной ввод.";
+"Apple Intelligence is currently unavailable. Check again later, or use Gemini or manual entry." = "Apple Intelligence сейчас недоступен. Проверьте позже или используйте Gemini либо ручной ввод.";
+"Choose a photo smaller than 15 MB for on-device recognition." = "Для локального распознавания выберите фото размером до 15 МБ.";
+"No food could be identified. Choose a clear meal photo or enter the meal manually." = "Не удалось распознать еду. Выберите чёткое фото блюда или добавьте запись вручную.";
+"Apple Intelligence could not analyze this photo. Try another meal photo or use manual entry." = "Apple Intelligence не смог обработать это фото. Попробуйте другой снимок блюда или ручной ввод.";
+"This photo is too complex for the local model. Try a simpler photo of one meal." = "Это фото слишком сложное для локальной модели. Попробуйте более простой снимок одного блюда.";
+"Apple Intelligence is busy. Wait a moment and try again." = "Apple Intelligence занят. Подождите немного и повторите попытку.";
+"Apple Intelligence did not finish in time. Try again or use another provider." = "Apple Intelligence не завершил анализ вовремя. Повторите попытку или выберите другого провайдера.";
+"Apple Intelligence returned an invalid draft. Try again or enter the meal manually." = "Apple Intelligence вернул некорректный черновик. Повторите попытку или добавьте блюдо вручную.";
+"On-device recognition failed. Check Apple Intelligence availability and try again." = "Локальное распознавание не удалось. Проверьте доступность Apple Intelligence и попробуйте снова.";
+"Apple Intelligence identified visible food only. Enter calories and other nutrition values manually before saving." = "Apple Intelligence распознал только видимую еду. Перед сохранением укажите калории и другие значения пищевой ценности вручную.";
+"Apple recognition uses English names. Calories, weight and macros must be entered manually. Photos stay on this device." = "Apple распознаёт названия на английском. Калории, вес и БЖУ нужно заполнить вручную. Фото остаётся на устройстве.";
+"Check availability again" = "Проверить доступность снова";
+"Gemini receives the selected photo only when you tap Analyze meal. No provider is selected automatically on failure." = "Gemini получит выбранное фото только после нажатия «Распознать блюдо». При ошибке провайдер не меняется автоматически.";
+"Discard this draft and analyze again?" = "Удалить этот черновик и распознать снова?";
+"Discard draft" = "Удалить черновик";
+"Loading photo…" = "Загружаем фото…";
+"AI creates an editable draft. Nothing is saved until you review and confirm it." = "AI создаст редактируемый черновик. Ничего не сохранится без вашей проверки и подтверждения.";
+"Analyzes the photo using the selected provider and creates an editable draft" = "Распознаёт фото выбранным провайдером и создаёт редактируемый черновик";
+"Cancel analysis" = "Отменить анализ";
+"Analyze again" = "Распознать заново";
+"Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline." = "Распознайте фото через Apple Intelligence или Gemini либо добавьте блюдо вручную без интернета.";
+
 "Дневник" = "Дневник";
 "История" = "История";
 "Настройки" = "Настройки";

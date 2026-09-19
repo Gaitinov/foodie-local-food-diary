@@ -17,7 +17,7 @@ struct AddMealSheet: View {
                     .font(.title.bold())
 #endif
 
-                Text("Выберите способ добавления. Фото требует Gemini API key, ручной ввод работает offline.")
+                Text("Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline.")
                     .foregroundStyle(.secondary)
 
                 VStack(spacing: 12) {

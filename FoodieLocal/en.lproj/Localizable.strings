@@ -1,3 +1,36 @@
+/* Photo analysis providers */
+"AI Provider" = "AI Provider";
+"Cloud analysis · API key required" = "Cloud analysis · API key required";
+"On-device recognition · no API key" = "On-device recognition · no API key";
+"Apple Intelligence is ready for on-device photo recognition." = "Apple Intelligence is ready for on-device photo recognition.";
+"Photo recognition with Apple Intelligence requires macOS 27 or iOS 27. Use Gemini or manual entry on this system." = "Photo recognition with Apple Intelligence requires macOS 27 or iOS 27. Use Gemini or manual entry on this system.";
+"This device does not support Apple Intelligence. Use Gemini or manual entry." = "This device does not support Apple Intelligence. Use Gemini or manual entry.";
+"Enable Apple Intelligence in system settings, then check again. Gemini and manual entry remain available." = "Enable Apple Intelligence in system settings, then check again. Gemini and manual entry remain available.";
+"The Apple Intelligence model is not ready yet. Check its download in system settings and try again later. You can use Gemini or manual entry now." = "The Apple Intelligence model is not ready yet. Check its download in system settings and try again later. You can use Gemini or manual entry now.";
+"The installed Apple model does not support images and structured results. Use Gemini or manual entry." = "The installed Apple model does not support images and structured results. Use Gemini or manual entry.";
+"The installed Apple model does not support the English recognition prompt. Use Gemini or manual entry." = "The installed Apple model does not support the English recognition prompt. Use Gemini or manual entry.";
+"Apple Intelligence is currently unavailable. Check again later, or use Gemini or manual entry." = "Apple Intelligence is currently unavailable. Check again later, or use Gemini or manual entry.";
+"Choose a photo smaller than 15 MB for on-device recognition." = "Choose a photo smaller than 15 MB for on-device recognition.";
+"No food could be identified. Choose a clear meal photo or enter the meal manually." = "No food could be identified. Choose a clear meal photo or enter the meal manually.";
+"Apple Intelligence could not analyze this photo. Try another meal photo or use manual entry." = "Apple Intelligence could not analyze this photo. Try another meal photo or use manual entry.";
+"This photo is too complex for the local model. Try a simpler photo of one meal." = "This photo is too complex for the local model. Try a simpler photo of one meal.";
+"Apple Intelligence is busy. Wait a moment and try again." = "Apple Intelligence is busy. Wait a moment and try again.";
+"Apple Intelligence did not finish in time. Try again or use another provider." = "Apple Intelligence did not finish in time. Try again or use another provider.";
+"Apple Intelligence returned an invalid draft. Try again or enter the meal manually." = "Apple Intelligence returned an invalid draft. Try again or enter the meal manually.";
+"On-device recognition failed. Check Apple Intelligence availability and try again." = "On-device recognition failed. Check Apple Intelligence availability and try again.";
+"Apple Intelligence identified visible food only. Enter calories and other nutrition values manually before saving." = "Apple Intelligence identified visible food only. Enter calories and other nutrition values manually before saving.";
+"Apple recognition uses English names. Calories, weight and macros must be entered manually. Photos stay on this device." = "Apple recognition uses English names. Calories, weight and macros must be entered manually. Photos stay on this device.";
+"Check availability again" = "Check availability again";
+"Gemini receives the selected photo only when you tap Analyze meal. No provider is selected automatically on failure." = "Gemini receives the selected photo only when you tap Analyze meal. No provider is selected automatically on failure.";
+"Discard this draft and analyze again?" = "Discard this draft and analyze again?";
+"Discard draft" = "Discard draft";
+"Loading photo…" = "Loading photo…";
+"AI creates an editable draft. Nothing is saved until you review and confirm it." = "AI creates an editable draft. Nothing is saved until you review and confirm it.";
+"Analyzes the photo using the selected provider and creates an editable draft" = "Analyzes the photo using the selected provider and creates an editable draft";
+"Cancel analysis" = "Cancel analysis";
+"Analyze again" = "Analyze again";
+"Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline." = "Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline.";
+
 "Дневник" = "Diary";
 "История" = "History";
 "Настройки" = "Settings";

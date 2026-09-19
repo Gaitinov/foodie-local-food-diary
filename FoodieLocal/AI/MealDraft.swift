@@ -228,15 +228,17 @@ struct MealComponentEditorState: Identifiable, Equatable {
     var fatGrams: String
     var carbsGrams: String
 
-    static let empty = MealComponentEditorState(
-        id: UUID(),
-        name: "",
-        estimatedGrams: "",
-        calories: "",
-        proteinGrams: "",
-        fatGrams: "",
-        carbsGrams: ""
-    )
+    static var empty: MealComponentEditorState {
+        MealComponentEditorState(
+            id: UUID(),
+            name: "",
+            estimatedGrams: "",
+            calories: "",
+            proteinGrams: "",
+            fatGrams: "",
+            carbsGrams: ""
+        )
+    }
 
     init(draft: MealComponentDraft) {
         id = UUID()

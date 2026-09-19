@@ -5,6 +5,8 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var goals: [DailyGoals]
 
+    @AppStorage(PhotoAIProviderChoice.defaultsKey) private var selectedProvider: PhotoAIProviderChoice = .gemini
+    @State private var appleAvailability = AppleIntelligenceAvailability.current
     @State private var calories = "2100"
     @State private var protein = "140"
     @State private var fat = "70"
@@ -25,7 +27,10 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         macSettingsSection("AI Provider") {
-                            aiProviderContent
+                            AIProviderPicker(selection: $selectedProvider, appleAvailability: $appleAvailability)
+                            if selectedProvider == .gemini {
+                                aiProviderContent
+                            }
                         }
 
                         macSettingsSection("Дневные цели") {
@@ -90,27 +95,30 @@ struct SettingsView: View {
 #else
             Form {
                 Section {
-                    LabeledContent(
-                        "Статус",
-                        value: AppLocalization.string(hasGeminiAPIKey ? "Подключено" : "Не подключено")
-                    )
-                    SecureField("Gemini API key", text: $geminiAPIKey)
-                    Button("Сохранить ключ") {
-                        saveGeminiAPIKey()
-                    }
-                    if hasGeminiAPIKey {
-                        Button("Удалить ключ", role: .destructive) {
-                            deleteGeminiAPIKey()
+                    AIProviderPicker(selection: $selectedProvider, appleAvailability: $appleAvailability)
+                    if selectedProvider == .gemini {
+                        LabeledContent(
+                            "Статус",
+                            value: AppLocalization.string(hasGeminiAPIKey ? "Подключено" : "Не подключено")
+                        )
+                        SecureField("Gemini API key", text: $geminiAPIKey)
+                        Button("Сохранить ключ") {
+                            saveGeminiAPIKey()
                         }
-                    }
-                    if let geminiKeyMessage {
-                        Text(geminiKeyMessage)
+                        if hasGeminiAPIKey {
+                            Button("Удалить ключ", role: .destructive) {
+                                deleteGeminiAPIKey()
+                            }
+                        }
+                        if let geminiKeyMessage {
+                            Text(geminiKeyMessage)
+                                .font(.footnote)
+                                .foregroundStyle(geminiKeyMessageIsError ? .red : .green)
+                        }
+                        Text("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото в Gemini.")
                             .font(.footnote)
-                            .foregroundStyle(geminiKeyMessageIsError ? .red : .green)
+                            .foregroundStyle(.secondary)
                     }
-                    Text("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото в Gemini.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
                 } header: {
                     Text("AI Provider")
                 }
