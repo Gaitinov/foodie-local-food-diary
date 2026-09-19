@@ -28,30 +28,33 @@ enum AIProviderError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .apiKeyMissing:
-            return "Добавьте Gemini API key в настройках приложения."
+            return AppLocalization.string("Add a Gemini API key in Settings.")
         case .invalidImage:
-            return "Не удалось определить формат изображения. Выберите другое фото."
+            return AppLocalization.string("The image format could not be detected. Choose another photo.")
         case .imageTooLarge:
-            return "Фото слишком большое для inline-запроса Gemini. Выберите фото меньшего размера."
+            return AppLocalization.string("The photo is too large for a Gemini inline request. Choose a smaller photo.")
         case .invalidEndpoint:
-            return "Не удалось подготовить адрес Gemini API."
+            return AppLocalization.string("Could not prepare the Gemini API URL.")
         case let .requestFailed(statusCode, message):
             if let message, !message.isEmpty {
-                return "Gemini API вернул ошибку \(statusCode): \(message)"
+                return AppLocalization.format("Gemini API returned error %ld: %@", statusCode, message)
             }
-            return "Gemini API вернул ошибку \(statusCode). Проверьте ключ и доступность модели."
+            return AppLocalization.format(
+                "Gemini API returned error %ld. Check your key and model availability.",
+                statusCode
+            )
         case .emptyResponse:
-            return "Gemini не вернул результат анализа."
+            return AppLocalization.string("Gemini did not return an analysis result.")
         case .invalidResponse:
-            return "Gemini вернул ответ в неожиданном формате."
+            return AppLocalization.string("Gemini returned an unexpected response format.")
         case .responseDecodingFailed:
-            return "Не удалось разобрать JSON-результат Gemini."
+            return AppLocalization.string("The Gemini JSON result could not be decoded.")
         case .transportFailed:
-            return "Не удалось связаться с Gemini. Проверьте интернет-соединение."
+            return AppLocalization.string("Could not connect to Gemini. Check your internet connection.")
         case .requestTimedOut:
-            return "Gemini не ответил вовремя. Проверьте интернет-соединение и попробуйте ещё раз."
+            return AppLocalization.string("Gemini did not respond in time. Check your internet connection and try again.")
         case .keychainUnavailable:
-            return "Не удалось прочитать Gemini API key из защищённого хранилища."
+            return AppLocalization.string("Could not read the Gemini API key from secure storage.")
         }
     }
 }

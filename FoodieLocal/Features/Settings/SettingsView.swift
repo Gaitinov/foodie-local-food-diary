@@ -90,7 +90,10 @@ struct SettingsView: View {
 #else
             Form {
                 Section {
-                    LabeledContent("Статус", value: hasGeminiAPIKey ? "Подключено" : "Не подключено")
+                    LabeledContent(
+                        "Статус",
+                        value: AppLocalization.string(hasGeminiAPIKey ? "Подключено" : "Не подключено")
+                    )
                     SecureField("Gemini API key", text: $geminiAPIKey)
                     Button("Сохранить ключ") {
                         saveGeminiAPIKey()
@@ -168,7 +171,7 @@ struct SettingsView: View {
             HStack {
                 Text("Статус")
                 Spacer(minLength: 8)
-                Text(hasGeminiAPIKey ? "Подключено" : "Не подключено")
+                Text(AppLocalization.string(hasGeminiAPIKey ? "Подключено" : "Не подключено"))
                     .foregroundStyle(hasGeminiAPIKey ? .green : .secondary)
             }
 
@@ -216,7 +219,7 @@ struct SettingsView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
             content()
         }
@@ -227,11 +230,11 @@ struct SettingsView: View {
 
     private func macGoalField(_ title: String, text: Binding<String>, unit: String) -> some View {
         HStack(spacing: 8) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .frame(width: 84, alignment: .leading)
             MobileMacTextField(text: text, placeholder: title)
-                .accessibilityLabel(title)
-            Text(unit)
+                .accessibilityLabel(AppLocalization.string(title))
+            Text(AppLocalization.string(unit))
                 .foregroundStyle(.secondary)
                 .frame(width: 32, alignment: .trailing)
         }
@@ -240,11 +243,11 @@ struct SettingsView: View {
 
     private func goalField(_ title: String, text: Binding<String>, unit: String) -> some View {
         HStack {
-            TextField(title, text: text)
+            TextField(AppLocalization.string(title), text: text)
 #if os(iOS)
                 .keyboardType(.decimalPad)
 #endif
-            Text(unit)
+            Text(AppLocalization.string(unit))
                 .foregroundStyle(.secondary)
         }
     }
@@ -276,10 +279,10 @@ struct SettingsView: View {
 
         do {
             try modelContext.save()
-            message = "Цели сохранены."
+            message = AppLocalization.string("Цели сохранены.")
             messageIsError = false
         } catch {
-            message = "Не удалось сохранить цели. Попробуйте ещё раз."
+            message = AppLocalization.string("Не удалось сохранить цели. Попробуйте ещё раз.")
             messageIsError = true
         }
     }
@@ -289,7 +292,7 @@ struct SettingsView: View {
             hasGeminiAPIKey = try KeychainStore.default.read()?.isEmpty == false
         } catch {
             hasGeminiAPIKey = false
-            geminiKeyMessage = "Не удалось проверить Keychain."
+            geminiKeyMessage = AppLocalization.string("Не удалось проверить Keychain.")
             geminiKeyMessageIsError = true
         }
     }
@@ -297,7 +300,7 @@ struct SettingsView: View {
     private func saveGeminiAPIKey() {
         let trimmedKey = geminiAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedKey.isEmpty else {
-            geminiKeyMessage = "Введите API key."
+            geminiKeyMessage = AppLocalization.string("Введите API key.")
             geminiKeyMessageIsError = true
             return
         }
@@ -306,10 +309,10 @@ struct SettingsView: View {
             try KeychainStore.default.save(trimmedKey)
             geminiAPIKey = ""
             hasGeminiAPIKey = true
-            geminiKeyMessage = "Ключ сохранён в Keychain."
+            geminiKeyMessage = AppLocalization.string("Ключ сохранён в Keychain.")
             geminiKeyMessageIsError = false
         } catch {
-            geminiKeyMessage = "Не удалось сохранить ключ в Keychain."
+            geminiKeyMessage = AppLocalization.string("Не удалось сохранить ключ в Keychain.")
             geminiKeyMessageIsError = true
         }
     }
@@ -319,17 +322,17 @@ struct SettingsView: View {
             try KeychainStore.default.delete()
             geminiAPIKey = ""
             hasGeminiAPIKey = false
-            geminiKeyMessage = "Ключ удалён."
+            geminiKeyMessage = AppLocalization.string("Ключ удалён.")
             geminiKeyMessageIsError = false
         } catch {
-            geminiKeyMessage = "Не удалось удалить ключ из Keychain."
+            geminiKeyMessage = AppLocalization.string("Не удалось удалить ключ из Keychain.")
             geminiKeyMessageIsError = true
         }
     }
 
     private func nonNegative(_ text: String, title: String) -> Double? {
         guard let value = FoodieNumberParser.double(from: text), value.isFinite, value >= 0 else {
-            message = "Укажите неотрицательное значение (\(title))."
+            message = AppLocalization.nonNegativeGoal(field: title)
             messageIsError = true
             return nil
         }

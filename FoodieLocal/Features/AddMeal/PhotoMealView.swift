@@ -102,7 +102,7 @@ struct PhotoMealView: View {
         .alert("Не удалось выполнить действие", isPresented: $isErrorPresented) {
             Button("Понятно", role: .cancel) {}
         } message: {
-            Text(errorMessage ?? "Попробуйте ещё раз.")
+            Text(errorMessage ?? AppLocalization.string("Попробуйте ещё раз."))
         }
         .alert("Запись сохранена", isPresented: $isSaveConfirmationPresented) {
             Button("Готово") {
@@ -143,7 +143,7 @@ struct PhotoMealView: View {
 
                 PhotosPicker(selection: $selectedItem, matching: .images) {
                     Label(
-                        selectedImageData == nil ? "Выбрать фото" : "Заменить фото",
+                        AppLocalization.string(selectedImageData == nil ? "Выбрать фото" : "Заменить фото"),
                         systemImage: "photo.on.rectangle"
                     )
                     .frame(maxWidth: .infinity)
@@ -151,7 +151,11 @@ struct PhotoMealView: View {
 #if os(macOS)
                 .buttonStyle(.borderedProminent)
 #endif
-                .accessibilityLabel(selectedImageData == nil ? "Выбрать фото блюда" : "Заменить фото блюда")
+                .accessibilityLabel(
+                    AppLocalization.string(
+                        selectedImageData == nil ? "Выбрать фото блюда" : "Заменить фото блюда"
+                    )
+                )
 
 #if os(macOS)
                 Button {
@@ -183,7 +187,7 @@ struct PhotoMealView: View {
                             ProgressView()
                                 .controlSize(.small)
                         }
-                        Text(isAnalyzing ? "Анализируем…" : "Распознать блюдо")
+                        Text(AppLocalization.string(isAnalyzing ? "Анализируем…" : "Распознать блюдо"))
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -257,7 +261,11 @@ struct PhotoMealView: View {
     private func componentEditor(_ component: Binding<MealComponentEditorState>) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(component.wrappedValue.name.isEmpty ? "Новый компонент" : component.wrappedValue.name)
+                Text(
+                    component.wrappedValue.name.isEmpty
+                        ? AppLocalization.string("Новый компонент")
+                        : component.wrappedValue.name
+                )
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Удалить", role: .destructive) {
@@ -303,14 +311,14 @@ struct PhotoMealView: View {
     private func mealDraftField(_ title: String, text: Binding<String>) -> some View {
 #if os(macOS)
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             MobileMacTextField(text: text, placeholder: title)
-                .accessibilityLabel(title)
+                .accessibilityLabel(AppLocalization.string(title))
         }
 #else
-        TextField(title, text: text)
+        TextField(AppLocalization.string(title), text: text)
             .textInputAutocapitalization(.sentences)
 #endif
     }
@@ -320,23 +328,23 @@ struct PhotoMealView: View {
 #if os(macOS)
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title)
+                Text(AppLocalization.string(title))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 MobileMacTextField(text: text, placeholder: title)
-                    .accessibilityLabel(title)
+                    .accessibilityLabel(AppLocalization.string(title))
             }
-            Text(unit)
+            Text(AppLocalization.string(unit))
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 30, alignment: .trailing)
         }
 #else
         HStack {
-            TextField(title, text: text)
+            TextField(AppLocalization.string(title), text: text)
 #if os(iOS)
                 .keyboardType(.decimalPad)
 #endif
-            Text(unit)
+            Text(AppLocalization.string(unit))
                 .foregroundStyle(.secondary)
         }
 #endif
@@ -345,7 +353,7 @@ struct PhotoMealView: View {
     @ViewBuilder
     private func formSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
             content()
         }

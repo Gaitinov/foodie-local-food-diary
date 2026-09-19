@@ -22,13 +22,19 @@ struct MealRowView: View {
 
             Spacer(minLength: 8)
 
-            Text("\(meal.calories.foodieWholeNumber) ккал")
+            Text(AppLocalization.mealCalories(calories: meal.calories.foodieWholeNumber))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(meal.name), \(meal.calories.foodieWholeNumber) килокалорий, \(meal.consumedAt.foodieTime)")
+        .accessibilityLabel(
+            AppLocalization.mealAccessibility(
+                name: meal.name,
+                calories: meal.calories.foodieWholeNumber,
+                time: meal.consumedAt.foodieTime
+            )
+        )
     }
 }

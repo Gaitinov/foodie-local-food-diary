@@ -41,11 +41,11 @@ struct MealDetailView: View {
                     macOSFormSection("Блюдо") {
                         macOSFormRow(label: "Название") {
                             MobileMacTextField(text: $name, placeholder: "Название блюда")
-                                .accessibilityLabel("Название блюда")
+                                .accessibilityLabel(AppLocalization.string("Название блюда"))
                         }
                         macOSFormRow(label: "Вес порции, г") {
                             MobileMacTextField(text: $weight, placeholder: "Вес порции")
-                                .accessibilityLabel("Вес порции, г")
+                                .accessibilityLabel(AppLocalization.string("Вес порции, г"))
                         }
                         macOSFormRow(label: "Дата и время") {
                             MobileMacDateField(date: $consumedAt)
@@ -170,8 +170,8 @@ struct MealDetailView: View {
         macOSFormRow(label: title) {
             HStack(spacing: 8) {
                 MobileMacTextField(text: text, placeholder: title)
-                    .accessibilityLabel(title)
-                Text(unit)
+                    .accessibilityLabel(AppLocalization.string(title))
+                Text(AppLocalization.string(unit))
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 24, alignment: .trailing)
             }
@@ -179,11 +179,11 @@ struct MealDetailView: View {
         }
 #else
         HStack {
-            TextField(title, text: text)
+            TextField(AppLocalization.string(title), text: text)
 #if os(iOS)
                 .keyboardType(.decimalPad)
 #endif
-            Text(unit)
+            Text(AppLocalization.string(unit))
                 .foregroundStyle(.secondary)
         }
 #endif
@@ -196,7 +196,7 @@ struct MealDetailView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
             content()
         }
@@ -215,7 +215,7 @@ struct MealDetailView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
+            Text(AppLocalization.string(label))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             content()
@@ -228,7 +228,7 @@ struct MealDetailView: View {
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            validationMessage = "Введите название блюда."
+            validationMessage = AppLocalization.string("Введите название блюда.")
             return
         }
         guard let caloriesValue = positiveOrZero(calories, field: "калорий"),
@@ -261,13 +261,13 @@ struct MealDetailView: View {
             try modelContext.save()
             dismiss()
         } catch {
-            validationMessage = "Не удалось сохранить изменения. Попробуйте ещё раз."
+            validationMessage = AppLocalization.string("Не удалось сохранить изменения. Попробуйте ещё раз.")
         }
     }
 
     private func positiveOrZero(_ text: String, field: String) -> Double? {
         guard let value = FoodieNumberParser.double(from: text), value >= 0 else {
-            validationMessage = "Проверьте значение \(field): оно должно быть неотрицательным числом."
+            validationMessage = AppLocalization.invalidValue(field: field)
             return nil
         }
         return value
@@ -277,7 +277,7 @@ struct MealDetailView: View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return 0 }
         guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = "Проверьте значение \(field): оно должно быть неотрицательным числом."
+            validationMessage = AppLocalization.invalidValue(field: field)
             return nil
         }
         return value
@@ -287,7 +287,7 @@ struct MealDetailView: View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .some(nil) }
         guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = "Проверьте значение \(field): оно должно быть неотрицательным числом."
+            validationMessage = AppLocalization.invalidValue(field: field)
             return nil
         }
         return .some(value)

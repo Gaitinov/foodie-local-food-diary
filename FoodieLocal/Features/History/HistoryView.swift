@@ -197,9 +197,15 @@ private struct SevenDayAverages: View {
             Text("Средние значения за день")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Text("\(average.calories.formatted(.number.precision(.fractionLength(0)))) ккал")
+            Text(AppLocalization.averageCalories(value: average.calories.foodieWholeNumber))
                 .font(.headline)
-            Text("Белки \(average.protein.formatted(.number.precision(.fractionLength(0...1)))) г · Жиры \(average.fat.formatted(.number.precision(.fractionLength(0...1)))) г · Углеводы \(average.carbs.formatted(.number.precision(.fractionLength(0...1)))) г")
+            Text(
+                AppLocalization.averageMacros(
+                    protein: average.protein.foodieNumber,
+                    fat: average.fat.foodieNumber,
+                    carbs: average.carbs.foodieNumber
+                )
+            )
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

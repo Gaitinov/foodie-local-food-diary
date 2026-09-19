@@ -8,9 +8,9 @@ private enum RootTab: Equatable {
 
     var title: String {
         switch self {
-        case .diary: "Дневник"
-        case .history: "История"
-        case .settings: "Настройки"
+        case .diary: AppLocalization.string("Дневник")
+        case .history: AppLocalization.string("История")
+        case .settings: AppLocalization.string("Настройки")
         }
     }
 

@@ -86,9 +86,9 @@ enum KeychainStoreError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .invalidValue:
-            "Значение ключа пустое или повреждено."
+            AppLocalization.string("The Keychain value is empty or corrupted.")
         case .status:
-            "Операция с Keychain не выполнена."
+            AppLocalization.string("The Keychain operation failed.")
         }
     }
 }

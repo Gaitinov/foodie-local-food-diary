@@ -10,10 +10,14 @@ extension Date {
     }
 
     var foodieShortDate: String {
-        formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "ru_RU")))
+        foodieShortDate(locale: AppLanguage.current.locale)
+    }
+
+    func foodieShortDate(locale: Locale) -> String {
+        formatted(.dateTime.day().month(.wide).year().locale(locale))
     }
 
     var foodieTime: String {
-        formatted(date: .omitted, time: .shortened)
+        formatted(.dateTime.hour().minute().locale(AppLanguage.current.locale))
     }
 }

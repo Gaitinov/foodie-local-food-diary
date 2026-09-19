@@ -202,19 +202,19 @@ enum MealDraftError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case let .unsupportedSchemaVersion(version):
-            "Версия JSON-ответа \(version) не поддерживается."
+            AppLocalization.format("JSON response version %ld is not supported.", version)
         case .emptyDishName:
-            "Введите название блюда."
+            AppLocalization.string("Please enter a meal name.")
         case .emptyComponentName:
-            "У компонента должно быть название."
+            AppLocalization.string("A component must have a name.")
         case let .invalidValue(field):
-            "Проверьте поле \(field): значение должно быть конечным и неотрицательным."
+            AppLocalization.invalidValue(field: field)
         case .tooManyComponents:
-            "В ответе слишком много компонентов блюда."
+            AppLocalization.string("The response contains too many meal components.")
         case .tooManyUncertainties:
-            "В ответе слишком много замечаний о неопределённости."
+            AppLocalization.string("The response contains too many uncertainty notes.")
         case .missingCalories:
-            "Укажите калории перед сохранением записи."
+            AppLocalization.string("Enter calories before saving the meal.")
         }
     }
 }

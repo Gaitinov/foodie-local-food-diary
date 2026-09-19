@@ -1,7 +1,20 @@
 import Foundation
 
 enum GeminiPrompt {
-    static let mealPhotoAnalysis = """
+    static var mealPhotoAnalysis: String {
+        mealPhotoAnalysis(for: .current)
+    }
+
+    static func mealPhotoAnalysis(for language: AppLanguage) -> String {
+        switch language {
+        case .russian:
+            return russianMealPhotoAnalysis
+        case .english:
+            return englishMealPhotoAnalysis
+        }
+    }
+
+    private static let russianMealPhotoAnalysis = """
     Ты анализируешь фотографию еды для локального дневника питания.
 
     Правила анализа:
@@ -16,6 +29,23 @@ enum GeminiPrompt {
     Поля с единицами измерения:
     - estimated_weight_grams, protein_grams, fat_grams и carbs_grams — граммы.
     - calories — килокалории.
+    """
+
+    private static let englishMealPhotoAnalysis = """
+    You analyze a food photo for a local food diary.
+
+    Analysis rules:
+    1. Describe only what is visibly present in the photo. Do not invent hidden ingredients, a recipe, a brand, or a cooking method.
+    2. If a value cannot be reasonably estimated from the photo, return null. Do not use zero for an unknown value.
+    3. Calories, weight, and macronutrients are approximate estimates, not medical advice.
+    4. In components, list only the main food components that are visible. Do not create fictional components.
+    5. Set confidence according to how certain the visual identification and quantity estimate are.
+    6. Fill uncertainties with short, concrete reasons for uncertainty, such as "serving size is unknown".
+    7. Return exactly one JSON object matching the given schema: no Markdown, explanations, comments, or extra fields.
+
+    Units:
+    - estimated_weight_grams, protein_grams, fat_grams, and carbs_grams are grams.
+    - calories are kilocalories.
     """
 
     static let responseSchema = GeminiJSONSchema(

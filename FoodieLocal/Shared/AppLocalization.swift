@@ -1,0 +1,111 @@
+import Foundation
+
+enum AppLanguage: String, Equatable, Sendable {
+    case russian = "ru"
+    case english = "en"
+
+    static var current: AppLanguage {
+        resolve(from: Locale.preferredLanguages)
+    }
+
+    static func resolve(from identifiers: [String]) -> AppLanguage {
+        let identifier = identifiers.first?.lowercased()
+            ?? Locale.current.identifier.lowercased()
+        return identifier.hasPrefix("ru") ? .russian : .english
+    }
+
+    var locale: Locale {
+        switch self {
+        case .russian:
+            Locale(identifier: "ru_RU")
+        case .english:
+            Locale(identifier: "en_US")
+        }
+    }
+}
+
+enum AppLocalization {
+    static func string(_ key: String) -> String {
+        Bundle.main.localizedString(forKey: key, value: key, table: "Localizable")
+    }
+
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(
+            format: string(key),
+            locale: AppLanguage.current.locale,
+            arguments: arguments
+        )
+    }
+
+    static func invalidValue(field: String) -> String {
+        format(
+            "Проверьте значение %@: оно должно быть неотрицательным числом.",
+            localizedField(field)
+        )
+    }
+
+    static func nonNegativeGoal(field: String) -> String {
+        format("Укажите неотрицательное значение (%@).", localizedField(field))
+    }
+
+    static func unavailableModeMessage(modeKey: String) -> String {
+        format(
+            "%@ подключится на следующем этапе после завершения offline-milestone.",
+            string(modeKey)
+        )
+    }
+
+    static func historyEntryAdded(date: String) -> String {
+        format("Запись добавлена. Откройте «Историю», чтобы увидеть её за %@.", date)
+    }
+
+    static func calorieProgress(current: String, goal: String) -> String {
+        format("%@ / %@ ккал", current, goal)
+    }
+
+    static func calorieAccessibility(current: String, goal: String) -> String {
+        format("%@ из %@ килокалорий", current, goal)
+    }
+
+    static func nutrientAccessibility(value: String, goal: String, unit: String) -> String {
+        format("%@ из %@ %@", value, goal, string(unit))
+    }
+
+    static func nutrientProgress(value: String, goal: String, unit: String) -> String {
+        format("%@ / %@ %@", value, goal, string(unit))
+    }
+
+    static func mealCalories(calories: String) -> String {
+        format("%@ ккал", calories)
+    }
+
+    static func mealAccessibility(name: String, calories: String, time: String) -> String {
+        format("%@, %@ килокалорий, %@", name, calories, time)
+    }
+
+    static func averageCalories(value: String) -> String {
+        format("%@ ккал", value)
+    }
+
+    static func averageMacros(protein: String, fat: String, carbs: String) -> String {
+        format(
+            "Белки %@ г · Жиры %@ г · Углеводы %@ г",
+            protein,
+            fat,
+            carbs
+        )
+    }
+
+    private static func localizedField(_ field: String) -> String {
+        switch field {
+        case "dish_name":
+            string("dish name")
+        case "nutrition":
+            string("nutrition")
+        case "uncertainties":
+            string("uncertainties")
+        default:
+            string(field)
+        }
+    }
+}

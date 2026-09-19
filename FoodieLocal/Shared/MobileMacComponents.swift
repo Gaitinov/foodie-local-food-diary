@@ -64,10 +64,10 @@ struct MobileMacNavigationBar: View {
                         .background(Color(nsColor: .controlBackgroundColor), in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Назад")
+                .accessibilityLabel(AppLocalization.string("Назад"))
             }
 
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
                 .lineLimit(1)
 
@@ -81,7 +81,7 @@ struct MobileMacNavigationBar: View {
                         .background(Color(nsColor: .controlBackgroundColor), in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Закрыть")
+                .accessibilityLabel(AppLocalization.string("Закрыть"))
             } else if onBack != nil {
                 Color.clear.frame(width: 32, height: 32)
             }
@@ -101,7 +101,7 @@ struct MobileMacTextField: View {
     let placeholder: String
 
     var body: some View {
-        TextField(placeholder, text: $text)
+        TextField(AppLocalization.string(placeholder), text: $text)
             .textFieldStyle(.plain)
             .padding(.horizontal, 12)
             .frame(height: 42)
@@ -138,7 +138,7 @@ struct MobileMacDateField: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Дата и время")
+        .accessibilityLabel(AppLocalization.string("Дата и время"))
         .accessibilityValue("\(date.foodieShortDate), \(date.foodieTime)")
         .sheet(isPresented: $isPickerPresented) {
             VStack(spacing: 16) {
@@ -187,7 +187,7 @@ struct MobileMacDayField: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Выбрать день истории")
+        .accessibilityLabel(AppLocalization.string("Выбрать день истории"))
         .accessibilityValue(date.foodieShortDate)
         .sheet(isPresented: $isPickerPresented) {
             VStack(spacing: 16) {
@@ -232,7 +232,7 @@ struct MobileMacMealTypePicker: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Тип приёма пищи")
+        .accessibilityLabel(AppLocalization.string("Тип приёма пищи"))
         .accessibilityValue(selection.title)
         .sheet(isPresented: $isPickerPresented) {
             VStack(alignment: .leading, spacing: 12) {
@@ -271,7 +271,7 @@ struct MobileMacPrimaryButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
@@ -279,7 +279,7 @@ struct MobileMacPrimaryButton: View {
                 .background(.orange, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
+        .accessibilityLabel(AppLocalization.string(title))
     }
 }
 #endif

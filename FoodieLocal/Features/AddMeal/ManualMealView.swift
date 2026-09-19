@@ -33,11 +33,11 @@ struct ManualMealView: View {
                     macOSFormSection("Блюдо") {
                         macOSFormRow(label: "Название *") {
                             MobileMacTextField(text: $name, placeholder: "Название блюда")
-                                .accessibilityLabel("Название блюда, обязательное поле")
+                                .accessibilityLabel(AppLocalization.string("Название блюда, обязательное поле"))
                         }
                         macOSFormRow(label: "Вес порции, г") {
                             MobileMacTextField(text: $weight, placeholder: "Вес порции")
-                                .accessibilityLabel("Вес порции, г")
+                                .accessibilityLabel(AppLocalization.string("Вес порции, г"))
                         }
                         macOSFormRow(label: "Дата и время") {
                             MobileMacDateField(date: $consumedAt)
@@ -85,7 +85,7 @@ struct ManualMealView: View {
             Section("Блюдо") {
                 TextField("Название блюда *", text: $name)
                     .textInputAutocapitalization(.sentences)
-                    .accessibilityLabel("Название блюда, обязательное поле")
+                    .accessibilityLabel(AppLocalization.string("Название блюда, обязательное поле"))
                 TextField("Вес порции, г", text: $weight)
 #if os(iOS)
                     .keyboardType(.decimalPad)
@@ -140,7 +140,7 @@ struct ManualMealView: View {
             if consumedAt.foodieIsSameDay(as: .now) {
                 Text("Запись добавлена в дневник за сегодня.")
             } else {
-                Text("Запись добавлена. Откройте «Историю», чтобы увидеть её за \(consumedAt.foodieShortDate).")
+                Text(AppLocalization.historyEntryAdded(date: consumedAt.foodieShortDate))
             }
         }
     }
@@ -150,8 +150,8 @@ struct ManualMealView: View {
         macOSFormRow(label: title) {
             HStack(spacing: 8) {
                 MobileMacTextField(text: text, placeholder: title)
-                    .accessibilityLabel(title)
-                Text(unit)
+                    .accessibilityLabel(AppLocalization.string(title))
+                Text(AppLocalization.string(unit))
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 24, alignment: .trailing)
             }
@@ -159,11 +159,11 @@ struct ManualMealView: View {
         }
 #else
         HStack {
-            TextField(title, text: text)
+            TextField(AppLocalization.string(title), text: text)
 #if os(iOS)
                 .keyboardType(.decimalPad)
 #endif
-            Text(unit)
+            Text(AppLocalization.string(unit))
                 .foregroundStyle(.secondary)
         }
 #endif
@@ -176,7 +176,7 @@ struct ManualMealView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.headline)
             content()
         }
@@ -195,7 +195,7 @@ struct ManualMealView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label)
+            Text(AppLocalization.string(label))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             content()
@@ -208,12 +208,12 @@ struct ManualMealView: View {
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            validationMessage = "Введите название блюда."
+            validationMessage = AppLocalization.string("Введите название блюда.")
             return
         }
 
         guard let caloriesValue = FoodieNumberParser.double(from: calories), caloriesValue >= 0 else {
-            validationMessage = "Укажите неотрицательное значение калорий."
+            validationMessage = AppLocalization.string("Укажите неотрицательное значение калорий.")
             return
         }
 
@@ -250,7 +250,7 @@ struct ManualMealView: View {
             try modelContext.save()
             isSaveConfirmationPresented = true
         } catch {
-            validationMessage = "Не удалось сохранить запись. Попробуйте ещё раз."
+            validationMessage = AppLocalization.string("Не удалось сохранить запись. Попробуйте ещё раз.")
         }
     }
 
@@ -258,7 +258,7 @@ struct ManualMealView: View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { return 0 }
         guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = "Проверьте значение \(field): оно должно быть неотрицательным числом."
+            validationMessage = AppLocalization.invalidValue(field: field)
             return nil
         }
         return value
@@ -268,7 +268,7 @@ struct ManualMealView: View {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty == false else { return .some(nil) }
         guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = "Проверьте значение \(field): оно должно быть неотрицательным числом."
+            validationMessage = AppLocalization.invalidValue(field: field)
             return nil
         }
         return .some(value)

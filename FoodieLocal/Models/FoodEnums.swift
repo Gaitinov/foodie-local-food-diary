@@ -11,13 +11,13 @@ enum MealType: String, CaseIterable, Codable, Identifiable {
     var title: String {
         switch self {
         case .breakfast:
-            "Завтрак"
+            AppLocalization.string("Breakfast")
         case .lunch:
-            "Обед"
+            AppLocalization.string("Lunch")
         case .dinner:
-            "Ужин"
+            AppLocalization.string("Dinner")
         case .snack:
-            "Перекусы"
+            AppLocalization.string("Snack")
         }
     }
 

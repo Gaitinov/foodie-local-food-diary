@@ -74,7 +74,7 @@ struct AddMealSheet: View {
             .alert("Режим пока недоступен", isPresented: $showUnavailableAlert) {
                 Button("Понятно", role: .cancel) {}
             } message: {
-                Text("\(unavailableMode) подключится на следующем этапе после завершения offline-milestone.")
+                Text(AppLocalization.unavailableModeMessage(modeKey: unavailableMode))
             }
         }
 #if os(macOS)
@@ -110,9 +110,9 @@ private struct AddMealOptionLabel: View {
                 .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                Text(AppLocalization.string(title))
                     .font(.headline)
-                Text(subtitle)
+                Text(AppLocalization.string(subtitle))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

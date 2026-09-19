@@ -73,14 +73,37 @@ final class DateGroupingTests: XCTestCase {
         XCTAssertFalse(morning.foodieIsSameDay(as: nextDay))
     }
 
-    func testShortDateUsesRussianMonthName() {
+    func testShortDateUsesRequestedLocale() {
         let calendar = Calendar(identifier: .gregorian)
         guard let date = calendar.date(from: DateComponents(year: 2026, month: 9, day: 16)) else {
             XCTFail("Fixed test date should be constructible")
             return
         }
 
-        XCTAssertTrue(date.foodieShortDate.contains("16 сентября 2026"))
+        XCTAssertTrue(date.foodieShortDate(locale: Locale(identifier: "ru_RU")).contains("16 сентября 2026"))
+        XCTAssertTrue(date.foodieShortDate(locale: Locale(identifier: "en_US")).contains("September 16, 2026"))
+    }
+}
+
+final class AppLanguageTests: XCTestCase {
+    func testRussianPreferredLanguageResolvesToRussian() {
+        XCTAssertEqual(AppLanguage.resolve(from: ["ru-KZ", "en-US"]), .russian)
+    }
+
+    func testEnglishAndUnsupportedPreferredLanguagesResolveToEnglish() {
+        XCTAssertEqual(AppLanguage.resolve(from: ["en-US"]), .english)
+        XCTAssertEqual(AppLanguage.resolve(from: ["kk-KZ"]), .english)
+    }
+}
+
+final class GeminiPromptTests: XCTestCase {
+    func testPromptLanguageChangesWithAppLanguage() {
+        let russianPrompt = GeminiPrompt.mealPhotoAnalysis(for: .russian)
+        let englishPrompt = GeminiPrompt.mealPhotoAnalysis(for: .english)
+
+        XCTAssertTrue(russianPrompt.contains("только один JSON-объект"))
+        XCTAssertTrue(englishPrompt.contains("exactly one JSON object"))
+        XCTAssertNotEqual(russianPrompt, englishPrompt)
     }
 }
 
@@ -364,7 +387,8 @@ final class GeminiProviderTests: XCTestCase {
         let provider = GeminiProvider(
             apiKeyStore: StubAPIKeyStore(value: "test-key"),
             httpTransport: transport,
-            endpointBaseURL: URL(string: "https://example.com/v1beta")!
+            endpointBaseURL: URL(string: "https://example.com/v1beta")!,
+            language: .russian
         )
 
         let draft = try await provider.analyzeMealPhoto(

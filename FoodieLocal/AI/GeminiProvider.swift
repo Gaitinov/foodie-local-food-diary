@@ -15,17 +15,20 @@ struct GeminiProvider: AIProvider {
     let httpTransport: any AIHTTPTransport
     let model: String
     let endpointBaseURL: URL
+    let language: AppLanguage
 
     init(
         apiKeyStore: any APIKeyStore = KeychainStore.default,
         httpTransport: any AIHTTPTransport = GeminiProvider.defaultHTTPTransport,
         model: String = GeminiProvider.defaultModel,
-        endpointBaseURL: URL = URL(string: "https://generativelanguage.googleapis.com/v1beta")!
+        endpointBaseURL: URL = URL(string: "https://generativelanguage.googleapis.com/v1beta")!,
+        language: AppLanguage = .current
     ) {
         self.apiKeyStore = apiKeyStore
         self.httpTransport = httpTransport
         self.model = model
         self.endpointBaseURL = endpointBaseURL
+        self.language = language
     }
 
     var displayName: String { "Gemini 3.5 Flash-Lite" }
@@ -56,7 +59,7 @@ struct GeminiProvider: AIProvider {
         let requestBody = GeminiGenerateContentRequest(
             contents: [
                 GeminiContent(parts: [
-                    GeminiPart(text: GeminiPrompt.mealPhotoAnalysis),
+                    GeminiPart(text: GeminiPrompt.mealPhotoAnalysis(for: language)),
                     GeminiPart(inlineData: GeminiInlineData(mimeType: mimeType, data: data.base64EncodedString()))
                 ])
             ],

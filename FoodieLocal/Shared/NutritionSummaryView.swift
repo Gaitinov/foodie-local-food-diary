@@ -10,7 +10,7 @@ struct NutritionSummaryView: View {
         total: NutritionValues,
         goals: NutritionValues
     ) {
-        self.title = title
+        self.title = AppLocalization.string(title)
         self.total = total
         self.goals = goals
     }
@@ -21,15 +21,25 @@ struct NutritionSummaryView: View {
                 Text(title)
                     .font(.headline)
                 Spacer()
-                Text("\(total.calories.foodieWholeNumber) / \(goals.calories.foodieWholeNumber) ккал")
+                Text(
+                    AppLocalization.calorieProgress(
+                        current: total.calories.foodieWholeNumber,
+                        goal: goals.calories.foodieWholeNumber
+                    )
+                )
                     .font(.headline)
                     .foregroundStyle(.orange)
             }
 
             ProgressView(value: progress(for: total.calories, goal: goals.calories))
                 .tint(.orange)
-                .accessibilityLabel("Прогресс калорий")
-                .accessibilityValue("\(total.calories.foodieWholeNumber) из \(goals.calories.foodieWholeNumber) килокалорий")
+                .accessibilityLabel(AppLocalization.string("Прогресс калорий"))
+                .accessibilityValue(
+                    AppLocalization.calorieAccessibility(
+                        current: total.calories.foodieWholeNumber,
+                        goal: goals.calories.foodieWholeNumber
+                    )
+                )
 
             HStack(spacing: 12) {
                 NutrientMetric(title: "Белки", value: total.protein, goal: goals.protein, unit: "г", color: .blue)
@@ -57,10 +67,16 @@ private struct NutrientMetric: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
+            Text(AppLocalization.string(title))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text("\(value.foodieNumber) / \(goal.foodieNumber) \(unit)")
+            Text(
+                AppLocalization.nutrientProgress(
+                    value: value.foodieNumber,
+                    goal: goal.foodieNumber,
+                    unit: unit
+                )
+            )
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(color)
                 .lineLimit(1)
@@ -68,8 +84,14 @@ private struct NutrientMetric: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue("\(value.foodieNumber) из \(goal.foodieNumber) \(unit)")
+        .accessibilityLabel(AppLocalization.string(title))
+        .accessibilityValue(
+            AppLocalization.nutrientAccessibility(
+                value: value.foodieNumber,
+                goal: goal.foodieNumber,
+                unit: unit
+            )
+        )
     }
 }
 
