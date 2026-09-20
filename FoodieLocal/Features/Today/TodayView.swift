@@ -50,6 +50,10 @@ struct TodayView: View {
                 }
                 .accessibilityLabel("Добавить еду")
                 .accessibilityIdentifier("diary.add-meal")
+#if os(macOS)
+                .buttonStyle(.plain)
+#endif
+                .contentShape(Circle())
                 .padding(.trailing, 22)
                 .padding(.bottom, 18)
             }
