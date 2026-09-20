@@ -49,6 +49,7 @@ struct TodayView: View {
                         .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
                 }
                 .accessibilityLabel("Добавить еду")
+                .accessibilityIdentifier("diary.add-meal")
                 .padding(.trailing, 22)
                 .padding(.bottom, 18)
             }

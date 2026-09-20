@@ -58,6 +58,47 @@ struct NutritionSummaryView: View {
     }
 }
 
+struct DraftNutritionSummaryView: View {
+    let total: NutritionValues
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(AppLocalization.string("Итого"))
+                .font(.headline)
+
+            HStack(spacing: 10) {
+                DraftNutrientCell(title: "Калории", value: total.calories, unit: "ккал")
+                DraftNutrientCell(title: "Белки", value: total.protein, unit: "г")
+                DraftNutrientCell(title: "Жиры", value: total.fat, unit: "г")
+                DraftNutrientCell(title: "Углеводы", value: total.carbs, unit: "г")
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DraftNutrientCell: View {
+    let title: String
+    let value: Double
+    let unit: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(AppLocalization.string(title))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("\(value.foodieNumber) \(AppLocalization.string(unit))")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 private struct NutrientMetric: View {
     let title: String
     let value: Double

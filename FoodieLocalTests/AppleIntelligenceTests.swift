@@ -41,6 +41,15 @@ final class AppleIntelligenceAvailabilityTests: XCTestCase {
             supportsImages: true, supportsStructuredOutput: true, supportsEnglish: true
         ), .available)
     }
+
+    func testTextAvailabilityDoesNotRequireVision() throws {
+        guard #available(macOS 27, iOS 27, *) else { throw XCTSkip("Requires the OS 27 API") }
+        XCTAssertEqual(AppleIntelligenceAvailability(
+            systemAvailability: .available,
+            supportsImages: false, supportsStructuredOutput: true, supportsEnglish: true,
+            requiresImages: false
+        ), .available)
+    }
 }
 
 final class AppleIntelligenceProviderTests: XCTestCase {
@@ -70,7 +79,44 @@ final class AppleIntelligenceProviderTests: XCTestCase {
         let received = await recognizer.receivedData
         XCTAssertEqual(received, data)
         XCTAssertEqual(draft.dishName, "Salad")
-        XCTAssertNil(draft.calories)
+        XCTAssertEqual(draft.estimatedWeightGrams, 250)
+        XCTAssertEqual(draft.calories, 300)
+        XCTAssertEqual(draft.proteinGrams, 15)
+        XCTAssertEqual(draft.fatGrams, 10)
+        XCTAssertEqual(draft.carbsGrams, 30)
+    }
+
+    func testReadyProviderAnalyzesTextWithTextAvailability() async throws {
+        let recognizer = RecordingAppleRecognizer()
+        let provider = AppleIntelligenceProvider(
+            availability: { .unsupportedCapabilities },
+            textAvailability: { .available },
+            recognizer: recognizer
+        )
+
+        let draft = try await provider.analyzeMealDescription(text: "Овсянка с бананом")
+
+        XCTAssertEqual(draft.dishName, "Salad")
+        let receivedDescription = await recognizer.receivedDescription
+        XCTAssertEqual(receivedDescription, "Овсянка с бананом")
+    }
+
+    func testTextProviderRejectsBlankDescriptionBeforeRecognition() async throws {
+        let recognizer = RecordingAppleRecognizer()
+        let provider = AppleIntelligenceProvider(
+            availability: { .available },
+            textAvailability: { .available },
+            recognizer: recognizer
+        )
+
+        do {
+            _ = try await provider.analyzeMealDescription(text: "   ")
+            XCTFail("Blank descriptions should be rejected")
+        } catch let error as AIProviderError {
+            XCTAssertEqual(error, .invalidDescription)
+        }
+        let count = await recognizer.callCount
+        XCTAssertEqual(count, 0)
     }
 
     func testEmptyNonImageAndOversizedInputsNeverInvokeRecognition() async throws {
@@ -103,22 +149,50 @@ final class AppleIntelligenceProviderTests: XCTestCase {
         XCTAssertThrowsError(try SystemAppleMealRecognizer.prepareImage(Data([1, 2, 3])))
     }
 
-    func testStructuredRecognitionCreatesDraftWithoutInventingNutrition() throws {
+    func testStructuredRecognitionCreatesCompleteApproximateNutritionDraft() throws {
         guard #available(macOS 27, iOS 27, *) else { throw XCTSkip("Requires the OS 27 API") }
         let recognition = AppleMealRecognition(
-            containsFood: true, dishName: "Salmon salad", components: ["Salmon", "Lettuce"],
+            containsFood: true,
+            dishName: "Salmon salad",
+            estimatedWeightGrams: 320,
+            calories: 420,
+            proteinGrams: 32,
+            fatGrams: 21,
+            carbsGrams: 18,
+            components: [
+                AppleMealComponentRecognition(
+                    name: "Salmon",
+                    estimatedGrams: 160,
+                    calories: 280,
+                    proteinGrams: 30,
+                    fatGrams: 17,
+                    carbsGrams: 0
+                ),
+                AppleMealComponentRecognition(
+                    name: "Lettuce",
+                    estimatedGrams: 120,
+                    calories: 20,
+                    proteinGrams: 1,
+                    fatGrams: 0,
+                    carbsGrams: 4
+                )
+            ],
             uncertainties: ["Dressing is not identifiable"]
         )
         let draft = try recognition.makeDraft()
         XCTAssertEqual(draft.schemaVersion, MealDraft.currentSchemaVersion)
         XCTAssertEqual(draft.components.map(\.name), ["Salmon", "Lettuce"])
+        XCTAssertEqual(draft.estimatedWeightGrams, 320)
+        XCTAssertEqual(draft.calories, 420)
+        XCTAssertEqual(draft.proteinGrams, 32)
+        XCTAssertEqual(draft.fatGrams, 21)
+        XCTAssertEqual(draft.carbsGrams, 18)
+        XCTAssertEqual(draft.components[0].estimatedGrams, 160)
+        XCTAssertEqual(draft.components[0].calories, 280)
+        XCTAssertEqual(draft.components[0].proteinGrams, 30)
+        XCTAssertEqual(draft.components[0].fatGrams, 17)
+        XCTAssertEqual(draft.components[0].carbsGrams, 0)
         XCTAssertEqual(draft.uncertainties, recognition.uncertainties)
-        XCTAssertNil(draft.estimatedWeightGrams)
-        XCTAssertNil(draft.calories)
-        XCTAssertNil(draft.proteinGrams)
-        XCTAssertNil(draft.fatGrams)
-        XCTAssertNil(draft.carbsGrams)
-        XCTAssertTrue(draft.components.allSatisfy { $0.calories == nil && $0.estimatedGrams == nil })
         XCTAssertFalse(draft.notes.isEmpty)
         XCTAssertEqual(draft.confidence, .low)
         let roundTrip = try JSONDecoder().decode(MealDraft.self, from: JSONEncoder().encode(draft))
@@ -127,16 +201,30 @@ final class AppleIntelligenceProviderTests: XCTestCase {
 
     func testNonFoodAndInvalidGeneratedDraftsAreRejected() throws {
         guard #available(macOS 27, iOS 27, *) else { throw XCTSkip("Requires the OS 27 API") }
-        var result = AppleMealRecognition(containsFood: false, dishName: "", components: [], uncertainties: [])
+        var result = AppleMealRecognition(
+            containsFood: false,
+            dishName: "",
+            estimatedWeightGrams: 1,
+            calories: 1,
+            proteinGrams: 0,
+            fatGrams: 0,
+            carbsGrams: 0,
+            components: [],
+            uncertainties: []
+        )
         XCTAssertThrowsError(try result.makeDraft()) { error in
             XCTAssertEqual(error as? AppleIntelligenceError, .noFoodDetected)
         }
         result.containsFood = true
         XCTAssertThrowsError(try result.makeDraft())
         result.dishName = "Salad"
-        result.components = [" "]
+        result.components = [AppleMealComponentRecognition(
+            name: " ", estimatedGrams: 1, calories: 1, proteinGrams: 0, fatGrams: 0, carbsGrams: 0
+        )]
         XCTAssertThrowsError(try result.makeDraft())
-        result.components = Array(repeating: "Salad", count: 21)
+        result.components = Array(repeating: AppleMealComponentRecognition(
+            name: "Salad", estimatedGrams: 1, calories: 1, proteinGrams: 0, fatGrams: 0, carbsGrams: 0
+        ), count: 21)
         XCTAssertThrowsError(try result.makeDraft())
     }
 
@@ -155,9 +243,21 @@ final class AppleIntelligenceProviderTests: XCTestCase {
         XCTAssertTrue(SystemAppleMealRecognizer.userFacingError(CancellationError()) is CancellationError)
     }
 
-    func testExplicitProviderChoiceKeepsGeminiAndAppleSeparate() {
-        XCTAssertEqual(PhotoAIProviderChoice.gemini.makeProvider().displayName, "Gemini 3.5 Flash-Lite")
-        XCTAssertTrue(PhotoAIProviderChoice.appleIntelligence.makeProvider() is AppleIntelligenceProvider)
+    func testProviderChoiceKeepsGeminiAndAppleSeparateAndDefaultsToAppleWhenAvailable() {
+        XCTAssertEqual(AIProviderChoice.gemini.makeProvider().displayName, "Gemini 3.5 Flash-Lite")
+        XCTAssertTrue(AIProviderChoice.appleIntelligence.makeProvider() is AppleIntelligenceProvider)
+        XCTAssertEqual(AIProviderChoice.defaultChoice(for: .available), .appleIntelligence)
+        XCTAssertEqual(AIProviderChoice.defaultChoice(for: .deviceNotEligible), .gemini)
+    }
+
+    func testDescriptionPromptContainsUserTextAsDelimitedData() {
+        let prompt = SystemAppleMealRecognizer.descriptionPrompt(
+            for: "200 grams of oatmeal and one banana"
+        )
+
+        XCTAssertTrue(prompt.contains("200 grams of oatmeal and one banana"))
+        XCTAssertTrue(prompt.contains("<food_description>"))
+        XCTAssertTrue(prompt.contains("</food_description>"))
     }
 }
 
@@ -193,6 +293,25 @@ final class PhotoAnalysisStateTests: XCTestCase {
         XCTAssertEqual(state.draftProviderName, latest.displayName)
         XCTAssertTrue(state.isDraftReady)
         XCTAssertFalse(state.isAnalyzing)
+    }
+
+    func testTextDescriptionUsesTheSameEditableDraftState() async throws {
+        let state = PhotoAnalysisState()
+        let provider = ImmediateDescriptionProvider(result: .success(try MealDraft(
+            dishName: "Гречка с яйцами",
+            calories: 520,
+            notes: "Проверить количество масла"
+        )))
+
+        await state.analyze(
+            description: "200 г гречки, два яйца и немного масла",
+            provider: provider
+        ).value
+
+        XCTAssertTrue(state.isDraftReady)
+        XCTAssertEqual(state.form.name, "Гречка с яйцами")
+        XCTAssertEqual(state.form.calories, "520.0")
+        XCTAssertEqual(state.draftProviderName, provider.displayName)
     }
 
     func testFailureDoesNotCreateDraftAndRetryClearsError() async throws {
@@ -293,8 +412,45 @@ final class AppleIntelligenceLiveTests: XCTestCase {
             try draft.validate()
             let labels = ([draft.dishName] + draft.components.map(\.name)).joined(separator: " ").lowercased()
             XCTAssertTrue(expectedVisibleFoods.contains { labels.contains($0) }, "Unexpected food recognition for \(name): \(labels)")
-            XCTAssertNil(draft.calories, "Recognition must not invent nutrition values")
+            XCTAssertGreaterThan(draft.estimatedWeightGrams ?? 0, 0)
+            XCTAssertGreaterThan(draft.calories ?? 0, 0)
+            XCTAssertGreaterThanOrEqual(draft.proteinGrams ?? -1, 0)
+            XCTAssertGreaterThanOrEqual(draft.fatGrams ?? -1, 0)
+            XCTAssertGreaterThanOrEqual(draft.carbsGrams ?? -1, 0)
+            XCTAssertTrue(draft.components.allSatisfy {
+                $0.estimatedGrams != nil &&
+                    $0.calories != nil &&
+                    $0.proteinGrams != nil &&
+                    $0.fatGrams != nil &&
+                    $0.carbsGrams != nil
+            })
         }
+    }
+
+    func testRealModelAnalyzesTextDescriptionWithCompleteNutrition() async throws {
+        guard #available(macOS 27, iOS 27, *) else { throw XCTSkip("Text input requires OS 27") }
+        let status = AppleIntelligenceAvailability.current(requiresImages: false)
+        guard status == .available else { throw XCTSkip("Real Apple text model unavailable: \(status)") }
+        executionTimeAllowance = 120
+
+        let draft = try await AppleIntelligenceProvider().analyzeMealDescription(
+            text: "200 grams of oatmeal with one banana and a few berries"
+        )
+
+        try draft.validate()
+        XCTAssertFalse(draft.dishName.isEmpty)
+        XCTAssertGreaterThan(draft.estimatedWeightGrams ?? 0, 0)
+        XCTAssertGreaterThan(draft.calories ?? 0, 0)
+        XCTAssertGreaterThanOrEqual(draft.proteinGrams ?? -1, 0)
+        XCTAssertGreaterThanOrEqual(draft.fatGrams ?? -1, 0)
+        XCTAssertGreaterThanOrEqual(draft.carbsGrams ?? -1, 0)
+        XCTAssertTrue(draft.components.allSatisfy {
+            $0.estimatedGrams != nil &&
+                $0.calories != nil &&
+                $0.proteinGrams != nil &&
+                $0.fatGrams != nil &&
+                $0.carbsGrams != nil
+        })
     }
 }
 
@@ -307,17 +463,55 @@ private func testPhotoURL(_ name: String) throws -> URL {
 private actor RecordingAppleRecognizer: AppleMealRecognizing {
     private(set) var callCount = 0
     private(set) var receivedData: Data?
+    private(set) var receivedDescription: String?
 
     func recognize(imageData: Data) async throws -> MealDraft {
         callCount += 1
         receivedData = imageData
-        return try MealDraft(dishName: "Salad")
+        return try MealDraft(
+            dishName: "Salad",
+            estimatedWeightGrams: 250,
+            calories: 300,
+            proteinGrams: 15,
+            fatGrams: 10,
+            carbsGrams: 30
+        )
+    }
+
+    func recognize(description: String) async throws -> MealDraft {
+        callCount += 1
+        receivedDescription = description
+        return try MealDraft(
+            dishName: "Salad",
+            estimatedWeightGrams: 250,
+            calories: 300,
+            proteinGrams: 15,
+            fatGrams: 10,
+            carbsGrams: 30
+        )
     }
 }
 
 private struct ImmediatePhotoProvider: AIProvider {
     let displayName = "Apple Intelligence"
     let result: Result<MealDraft, Error>
+
+    func analyzeMealPhoto(data: Data, mimeType: String) async throws -> MealDraft {
+        try result.get()
+    }
+
+    func analyzeMealDescription(text: String) async throws -> MealDraft {
+        try result.get()
+    }
+}
+
+private struct ImmediateDescriptionProvider: AIProvider {
+    let displayName = "Gemini 3.5 Flash-Lite"
+    let result: Result<MealDraft, Error>
+
+    func analyzeMealDescription(text: String) async throws -> MealDraft {
+        try result.get()
+    }
 
     func analyzeMealPhoto(data: Data, mimeType: String) async throws -> MealDraft {
         try result.get()
@@ -332,6 +526,13 @@ private actor ControlledPhotoProvider: AIProvider {
     init(onStart: @escaping @Sendable () -> Void) { self.onStart = onStart }
 
     func analyzeMealPhoto(data: Data, mimeType: String) async throws -> MealDraft {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            onStart()
+        }
+    }
+
+    func analyzeMealDescription(text: String) async throws -> MealDraft {
         try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
             onStart()

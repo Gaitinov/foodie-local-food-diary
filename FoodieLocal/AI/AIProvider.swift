@@ -4,6 +4,7 @@ protocol AIProvider {
     var displayName: String { get }
 
     func analyzeMealPhoto(data: Data, mimeType: String) async throws -> MealDraft
+    func analyzeMealDescription(text: String) async throws -> MealDraft
 }
 
 protocol AIHTTPTransport {
@@ -15,6 +16,7 @@ extension URLSession: AIHTTPTransport {}
 enum AIProviderError: LocalizedError, Equatable {
     case apiKeyMissing
     case invalidImage
+    case invalidDescription
     case imageTooLarge
     case invalidEndpoint
     case requestFailed(statusCode: Int, message: String?)
@@ -31,6 +33,8 @@ enum AIProviderError: LocalizedError, Equatable {
             return AppLocalization.string("Add a Gemini API key in Settings.")
         case .invalidImage:
             return AppLocalization.string("The image format could not be detected. Choose another photo.")
+        case .invalidDescription:
+            return AppLocalization.string("Describe what you ate before starting the analysis.")
         case .imageTooLarge:
             return AppLocalization.string("The photo is too large for a Gemini inline request. Choose a smaller photo.")
         case .invalidEndpoint:

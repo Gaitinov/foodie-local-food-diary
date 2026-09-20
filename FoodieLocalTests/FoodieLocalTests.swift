@@ -105,6 +105,14 @@ final class GeminiPromptTests: XCTestCase {
         XCTAssertTrue(englishPrompt.contains("exactly one JSON object"))
         XCTAssertNotEqual(russianPrompt, englishPrompt)
     }
+
+    func testDescriptionPromptRequestsStructuredMealDraft() {
+        let prompt = GeminiPrompt.mealDescriptionAnalysis(for: .russian)
+
+        XCTAssertTrue(prompt.contains("текстовое описание"))
+        XCTAssertTrue(prompt.contains("только один JSON-объект"))
+        XCTAssertTrue(prompt.contains("Не выдумывай"))
+    }
 }
 
 @MainActor
@@ -364,6 +372,111 @@ final class MealDraftContractTests: XCTestCase {
     }
 }
 
+final class MealDraftEditorTests: XCTestCase {
+    func testComponentChangesRecalculateMealTotalsBeforeSave() throws {
+        let draft = try MealDraft(
+            dishName: "Овсянка",
+            calories: 999,
+            proteinGrams: 99,
+            fatGrams: 99,
+            carbsGrams: 99,
+            components: [
+                MealComponentDraft(
+                    name: "Овсянка",
+                    calories: 320,
+                    proteinGrams: 10,
+                    fatGrams: 8,
+                    carbsGrams: 52
+                ),
+                MealComponentDraft(
+                    name: "Банан",
+                    calories: 100,
+                    proteinGrams: 1,
+                    fatGrams: 0,
+                    carbsGrams: 25
+                )
+            ]
+        )
+        var editor = MealDraftEditorState(draft: draft)
+        editor.components[1].calories = "120"
+        editor.components[1].proteinGrams = "1.5"
+        editor.components[1].fatGrams = "0.2"
+        editor.components[1].carbsGrams = "30"
+        editor.recalculateNutritionFromComponents()
+
+        let result = try editor.makeDraft()
+
+        XCTAssertEqual(result.calories, 440)
+        XCTAssertEqual(result.proteinGrams, 11.5)
+        XCTAssertEqual(result.fatGrams, 8.2)
+        XCTAssertEqual(result.carbsGrams, 82)
+    }
+
+    func testExplicitTopLevelNutritionEditIsPreservedWhenComponentsAreComplete() throws {
+        let draft = try MealDraft(
+            dishName: "Овсянка",
+            calories: 420,
+            proteinGrams: 12,
+            fatGrams: 9,
+            carbsGrams: 65,
+            components: [
+                MealComponentDraft(
+                    name: "Овсянка",
+                    calories: 420,
+                    proteinGrams: 12,
+                    fatGrams: 9,
+                    carbsGrams: 65
+                )
+            ]
+        )
+        var editor = MealDraftEditorState(draft: draft)
+        editor.calories = "500"
+        editor.protein = "15"
+        editor.fat = "11"
+        editor.carbs = "72"
+
+        let result = try editor.makeDraft()
+
+        XCTAssertEqual(result.calories, 500)
+        XCTAssertEqual(result.proteinGrams, 15)
+        XCTAssertEqual(result.fatGrams, 11)
+        XCTAssertEqual(result.carbsGrams, 72)
+    }
+
+    func testIncompleteComponentKeepsTopLevelEstimateUntilAllValuesAreKnown() throws {
+        let draft = try MealDraft(
+            dishName: "Суп",
+            calories: 250,
+            proteinGrams: 12,
+            fatGrams: 8,
+            carbsGrams: 24,
+            components: [MealComponentDraft(name: "Овощи", calories: 100)]
+        )
+        let editor = MealDraftEditorState(draft: draft)
+
+        let result = try editor.makeDraft()
+
+        XCTAssertEqual(result.calories, 250)
+        XCTAssertEqual(result.proteinGrams, 12)
+        XCTAssertEqual(result.fatGrams, 8)
+        XCTAssertEqual(result.carbsGrams, 24)
+    }
+
+    func testFactoryRejectsDraftMutatedAfterItsInitialValidation() throws {
+        var draft = try MealDraft(dishName: "Суп", calories: 250)
+        draft.calories = -1
+
+        XCTAssertThrowsError(try MealEntryFactory.makeTextAIEntry(
+            from: draft,
+            mealType: .lunch,
+            consumedAt: .now,
+            providerName: "Apple Intelligence"
+        )) { error in
+            XCTAssertEqual(error as? MealDraftError, .invalidValue("nutrition"))
+        }
+    }
+}
+
 final class GeminiProviderTests: XCTestCase {
     func testProviderSendsImagePromptAndStructuredResponseConfiguration() async throws {
         let modelJSON = """
@@ -420,6 +533,57 @@ final class GeminiProviderTests: XCTestCase {
         XCTAssertEqual(thinkingConfig["thinkingLevel"] as? String, "low")
         let schema = try XCTUnwrap(generationConfig["responseJsonSchema"] as? [String: Any])
         XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
+    }
+
+    func testProviderSendsTextDescriptionWithoutImagePart() async throws {
+        let modelJSON = """
+        {"schema_version":1,"dish_name":"Гречка с яйцами","estimated_weight_grams":350,"calories":520,"protein_grams":24,"fat_grams":20,"carbs_grams":58,"components":[],"confidence":"medium","uncertainties":[],"notes":"Размер яиц и количество масла приблизительны."}
+        """
+        let responseObject: [String: Any] = [
+            "candidates": [[
+                "content": ["parts": [["text": modelJSON]]]
+            ]]
+        ]
+        let transport = RecordingHTTPTransport(
+            data: try JSONSerialization.data(withJSONObject: responseObject),
+            statusCode: 200
+        )
+        let provider = GeminiProvider(
+            apiKeyStore: StubAPIKeyStore(value: "test-key"),
+            httpTransport: transport,
+            endpointBaseURL: URL(string: "https://example.com/v1beta")!,
+            language: .russian
+        )
+
+        let draft = try await provider.analyzeMealDescription(text: "200 г гречки, два яйца и немного масла")
+
+        XCTAssertEqual(draft.dishName, "Гречка с яйцами")
+        XCTAssertEqual(draft.calories, 520)
+        let body = try XCTUnwrap(transport.lastRequest?.httpBody)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let contents = try XCTUnwrap(object["contents"] as? [[String: Any]])
+        let parts = try XCTUnwrap(contents.first?["parts"] as? [[String: Any]])
+        XCTAssertEqual(parts.count, 1)
+        let textPart = try XCTUnwrap(parts.first?["text"] as? String)
+        XCTAssertTrue(textPart.contains("200 г гречки, два яйца и немного масла"))
+        XCTAssertNil(parts.first?["inline_data"])
+    }
+
+    func testProviderRejectsBlankDescriptionBeforeNetworkRequest() async throws {
+        let transport = RecordingHTTPTransport(data: Data(), statusCode: 200)
+        let provider = GeminiProvider(
+            apiKeyStore: StubAPIKeyStore(value: "test-key"),
+            httpTransport: transport,
+            endpointBaseURL: URL(string: "https://example.com/v1beta")!
+        )
+
+        do {
+            _ = try await provider.analyzeMealDescription(text: "   ")
+            XCTFail("Blank descriptions should be rejected")
+        } catch let error as AIProviderError {
+            XCTAssertEqual(error, .invalidDescription)
+        }
+        XCTAssertNil(transport.lastRequest)
     }
 
     func testProviderSurfacesGeminiRequestErrorMessage() async throws {
@@ -526,6 +690,58 @@ final class PhotoAIMealPersistenceTests: XCTestCase {
         XCTAssertEqual(savedMeal.components.first?.meal?.id, savedMeal.id)
     }
 
+    func testConfirmedTextDraftCreatesTextAIMealWithoutPhoto() throws {
+        let container = try ModelContainer(
+            for: Schema([MealEntry.self, FoodComponent.self, DailyGoals.self]),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+        )
+        let draft = try MealDraft(
+            dishName: "Гречка с яйцами",
+            estimatedWeightGrams: 350,
+            calories: 520,
+            proteinGrams: 24,
+            fatGrams: 20,
+            carbsGrams: 58,
+            components: [
+                MealComponentDraft(
+                    name: "Гречка",
+                    estimatedGrams: 200,
+                    calories: 220,
+                    proteinGrams: 8,
+                    fatGrams: 2,
+                    carbsGrams: 40
+                ),
+                MealComponentDraft(
+                    name: "Яйца",
+                    estimatedGrams: 150,
+                    calories: 300,
+                    proteinGrams: 16,
+                    fatGrams: 18,
+                    carbsGrams: 2
+                )
+            ],
+            confidence: .medium,
+            notes: "Количество масла приблизительно"
+        )
+
+        let meal = try MealEntryFactory.makeTextAIEntry(
+            from: draft,
+            mealType: .breakfast,
+            consumedAt: Date(timeIntervalSince1970: 2_000),
+            providerName: "Gemini 3.5 Flash-Lite"
+        )
+        let context = container.mainContext
+        context.insert(meal)
+        try context.save()
+
+        let savedMeal = try XCTUnwrap(context.fetch(FetchDescriptor<MealEntry>()).first)
+        XCTAssertEqual(savedMeal.source, .textAI)
+        XCTAssertEqual(savedMeal.aiProvider, "Gemini 3.5 Flash-Lite")
+        XCTAssertNil(savedMeal.imageLocalPath)
+        XCTAssertEqual(savedMeal.components.map(\.name).sorted(), ["Гречка", "Яйца"])
+        XCTAssertEqual(savedMeal.components.first?.meal?.id, savedMeal.id)
+    }
+
     func testMealPhotoStoreWritesAndRemovesLocalPhoto() throws {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("FoodieLocalPhotoStore-\(UUID().uuidString)", isDirectory: true)
@@ -538,6 +754,22 @@ final class PhotoAIMealPersistenceTests: XCTestCase {
 
         try store.remove(relativePath: relativePath)
         XCTAssertFalse(FileManager.default.fileExists(atPath: photoURL.path))
+    }
+
+    func testMealPhotoStoreDoesNotWriteWhenPhotoSavingIsDisabled() throws {
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FoodieLocalPhotoStore-disabled-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+        let store = MealPhotoStore(rootURL: rootURL)
+
+        let path = try store.saveIfEnabled(
+            data: Data([0xFF, 0xD8, 0xFF]),
+            mimeType: "image/jpeg",
+            enabled: false
+        )
+
+        XCTAssertNil(path)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: rootURL.appendingPathComponent("MealPhotos").path))
     }
 }
 

@@ -1,11 +1,23 @@
 import Foundation
 
-enum PhotoAIProviderChoice: String, CaseIterable, Identifiable {
+enum AIProviderChoice: String, CaseIterable, Identifiable {
     case gemini
     case appleIntelligence
 
     static let defaultsKey = "photoAIProvider"
     var id: String { rawValue }
+
+    static var defaultChoice: Self {
+        defaultChoice(requiresImages: false)
+    }
+
+    static func defaultChoice(requiresImages: Bool) -> Self {
+        defaultChoice(for: AppleIntelligenceAvailability.current(requiresImages: requiresImages))
+    }
+
+    static func defaultChoice(for availability: AppleIntelligenceAvailability) -> Self {
+        availability == .available ? .appleIntelligence : .gemini
+    }
 
     var title: String {
         switch self {

@@ -2,8 +2,6 @@ import SwiftUI
 
 struct AddMealSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var showUnavailableAlert = false
-    @State private var unavailableMode = ""
 
     var body: some View {
         NavigationStack {
@@ -17,7 +15,7 @@ struct AddMealSheet: View {
                     .font(.title.bold())
 #endif
 
-                Text("Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline.")
+                Text(AppLocalization.string("Use Apple Intelligence or Gemini for a photo or description, or enter the meal manually offline."))
                     .foregroundStyle(.secondary)
 
                 VStack(spacing: 12) {
@@ -33,12 +31,21 @@ struct AddMealSheet: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("add-meal.photo")
 
-                    unavailableButton(
-                        title: "Описание",
-                        subtitle: "Опишите, что вы съели",
-                        systemImage: "pencil.and.scribble"
-                    )
+                    NavigationLink {
+                        TextMealView {
+                            dismiss()
+                        }
+                    } label: {
+                        AddMealOptionLabel(
+                            title: "Описание",
+                            subtitle: "Опишите, что вы съели",
+                            systemImage: "pencil.and.scribble"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("add-meal.description")
 
                     NavigationLink {
                         ManualMealView {
@@ -52,6 +59,7 @@ struct AddMealSheet: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("add-meal.manual")
                 }
 
                 Spacer()
@@ -71,11 +79,6 @@ struct AddMealSheet: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 24)
 #endif
-            .alert("Режим пока недоступен", isPresented: $showUnavailableAlert) {
-                Button("Понятно", role: .cancel) {}
-            } message: {
-                Text(AppLocalization.unavailableModeMessage(modeKey: unavailableMode))
-            }
         }
 #if os(macOS)
         .frame(width: MobileMacLayout.windowWidth, height: MobileMacLayout.windowHeight)
@@ -83,17 +86,6 @@ struct AddMealSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func unavailableButton(title: String, subtitle: String, systemImage: String) -> some View {
-        Button {
-            unavailableMode = title
-            showUnavailableAlert = true
-        } label: {
-            AddMealOptionLabel(title: title, subtitle: subtitle, systemImage: systemImage)
-                .opacity(0.55)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Режим будет доступен на следующем этапе")
-    }
 }
 
 private struct AddMealOptionLabel: View {

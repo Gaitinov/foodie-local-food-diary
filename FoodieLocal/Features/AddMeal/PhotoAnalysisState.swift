@@ -21,19 +21,36 @@ final class PhotoAnalysisState: ObservableObject {
 
     @discardableResult
     func analyze(data: Data, mimeType: String, provider: any AIProvider) -> Task<Void, Never> {
+        startAnalysis(providerName: provider.displayName) {
+            try await provider.analyzeMealPhoto(data: data, mimeType: mimeType)
+        }
+    }
+
+    @discardableResult
+    func analyze(description: String, provider: any AIProvider) -> Task<Void, Never> {
+        startAnalysis(providerName: provider.displayName) {
+            try await provider.analyzeMealDescription(text: description)
+        }
+    }
+
+    @discardableResult
+    private func startAnalysis(
+        providerName: String,
+        _ operation: @escaping () async throws -> MealDraft
+    ) -> Task<Void, Never> {
         resetDraft()
         let id = UUID()
         requestID = id
         isAnalyzing = true
         let task = Task { [weak self] in
             do {
-                let draft = try await provider.analyzeMealPhoto(data: data, mimeType: mimeType)
+                let draft = try await operation()
                 try Task.checkCancellation()
                 try draft.validate()
                 guard let self, self.requestID == id else { return }
                 self.form = MealDraftEditorState(draft: draft)
                 self.uncertainties = draft.uncertainties
-                self.draftProviderName = provider.displayName
+                self.draftProviderName = providerName
             } catch {
                 guard let self, self.requestID == id else { return }
                 if !Task.isCancelled, !(error is CancellationError) {

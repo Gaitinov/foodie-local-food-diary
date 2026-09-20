@@ -74,6 +74,7 @@ struct ManualMealView: View {
                 MobileMacPrimaryButton(title: "Сохранить") {
                     save()
                 }
+                .accessibilityIdentifier("manual-meal.save")
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(.thinMaterial)

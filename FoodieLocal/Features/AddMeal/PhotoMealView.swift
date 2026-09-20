@@ -16,8 +16,10 @@ struct PhotoMealView: View {
     let provider: (any AIProvider)?
     let onSaved: () -> Void
 
-    @AppStorage(PhotoAIProviderChoice.defaultsKey) private var selectedProvider: PhotoAIProviderChoice = .gemini
-    @State private var appleAvailability = AppleIntelligenceAvailability.current
+    @AppStorage(AIProviderChoice.defaultsKey) private var selectedProvider: AIProviderChoice = AIProviderChoice.defaultChoice(requiresImages: true)
+    @AppStorage(FoodieSettings.saveMealPhotosKey) private var saveMealPhotos = false
+    @AppStorage(FoodieSettings.geminiPrivacyConfirmationKey) private var hasConfirmedGeminiPrivacy = false
+    @State private var appleAvailability = AppleIntelligenceAvailability.current(requiresImages: true)
     @StateObject private var analysis = PhotoAnalysisState()
     @State private var selectedItem: PhotosPickerItem?
     @State private var selectedImageData: Data?
@@ -29,6 +31,7 @@ struct PhotoMealView: View {
     @State private var errorMessage: String?
     @State private var isErrorPresented = false
     @State private var isSaveConfirmationPresented = false
+    @State private var isPrivacyConfirmationPresented = false
     @State private var mealType: MealType = .lunch
     @State private var consumedAt = Date.now
 #if os(macOS)
@@ -80,6 +83,7 @@ struct PhotoMealView: View {
                         MobileMacPrimaryButton(title: "Подтвердить и сохранить") {
                             save()
                         }
+                        .accessibilityIdentifier("photo-meal.save")
                         .disabled(isLoadingPhoto || isAnalyzing || didSave)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
@@ -112,21 +116,27 @@ struct PhotoMealView: View {
         }
         .onChange(of: selectedProvider) { _, _ in
             analysis.cancel()
-            appleAvailability = .current
+            appleAvailability = .current(requiresImages: true)
         }
         .onChange(of: analysis.failure) { _, failure in
             guard let failure else { return }
             errorMessage = failure.message
             isErrorPresented = true
-            appleAvailability = .current
+            appleAvailability = .current(requiresImages: true)
+        }
+        .onChange(of: analysis.form.components) { _, _ in
+            analysis.form.recalculateNutritionFromComponents()
         }
         .onDisappear {
             analysis.cancel()
             photoLoadTask?.cancel()
             isLoadingPhoto = false
         }
-        .confirmationDialog("Discard this draft and analyze again?", isPresented: $isRestartPresented) {
-            Button("Discard draft", role: .destructive) { analysis.resetDraft() }
+        .confirmationDialog(
+            AppLocalization.string("Discard this draft and analyze again?"),
+            isPresented: $isRestartPresented
+        ) {
+            Button(AppLocalization.string("Discard draft"), role: .destructive) { analysis.resetDraft() }
             Button("Отмена", role: .cancel) {}
         }
         .alert("Не удалось выполнить действие", isPresented: $isErrorPresented) {
@@ -140,6 +150,17 @@ struct PhotoMealView: View {
             }
         } message: {
             Text("Проверьте запись в дневнике или истории.")
+        }
+        .alert("Анализ с Gemini", isPresented: $isPrivacyConfirmationPresented) {
+            Button("Продолжить") {
+                hasConfirmedGeminiPrivacy = true
+                if let data = selectedImageData, let mimeType = selectedMimeType {
+                    startAnalysis(data: data, mimeType: mimeType)
+                }
+            }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Для анализа выбранное фото или текст будут отправлены в Gemini API. Данные дневника, которые не относятся к запросу, не отправляются.")
         }
 #if os(macOS)
         .fileImporter(
@@ -200,7 +221,7 @@ struct PhotoMealView: View {
                 .disabled(isAnalyzing || isLoadingPhoto || didSave)
 #endif
                 if isLoadingPhoto {
-                    ProgressView("Loading photo…")
+                    ProgressView(AppLocalization.string("Loading photo…"))
                         .font(.footnote)
                 }
             }
@@ -211,11 +232,15 @@ struct PhotoMealView: View {
         formSection("2. Распознавание") {
             VStack(alignment: .leading, spacing: 10) {
                 if provider == nil {
-                    AIProviderPicker(selection: $selectedProvider, appleAvailability: $appleAvailability)
+                    AIProviderPicker(
+                        selection: $selectedProvider,
+                        appleAvailability: $appleAvailability,
+                        requiresImages: true
+                    )
                         .disabled(isAnalyzing || isLoadingPhoto)
                 }
 
-                Text("AI creates an editable draft. Nothing is saved until you review and confirm it.")
+                Text(AppLocalization.string("AI creates an editable draft. Nothing is saved until you review and confirm it."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -234,10 +259,11 @@ struct PhotoMealView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!canAnalyze)
+                .accessibilityIdentifier("photo-meal.analyze")
                 .accessibilityHint("Analyzes the photo using the selected provider and creates an editable draft")
 
                 if isAnalyzing {
-                    Button("Cancel analysis") { analysis.cancel() }
+                    Button(AppLocalization.string("Cancel analysis")) { analysis.cancel() }
                         .buttonStyle(.bordered)
                 }
             }
@@ -256,7 +282,7 @@ struct PhotoMealView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 if analysis.form.calories.isEmpty {
-                    Text("Enter calories before saving the meal.")
+                    Text(AppLocalization.string("Enter calories before saving the meal."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -279,6 +305,10 @@ struct PhotoMealView: View {
                     ForEach($analysis.form.components) { $component in
                         componentEditor($component)
                     }
+                }
+
+                if let total = analysis.form.nutritionValues {
+                    DraftNutritionSummaryView(total: total)
                 }
 
                 Button {
@@ -308,7 +338,7 @@ struct PhotoMealView: View {
                     }
                 }
 
-                Button("Analyze again") { isRestartPresented = true }
+                Button(AppLocalization.string("Analyze again")) { isRestartPresented = true }
                     .buttonStyle(.bordered)
                     .disabled(didSave)
             }
@@ -522,6 +552,14 @@ struct PhotoMealView: View {
         guard let data = selectedImageData, let mimeType = selectedMimeType else { return }
         guard !isAnalyzing, !isLoadingPhoto else { return }
         errorMessage = nil
+        if provider == nil, selectedProvider == .gemini, !hasConfirmedGeminiPrivacy {
+            isPrivacyConfirmationPresented = true
+            return
+        }
+        startAnalysis(data: data, mimeType: mimeType)
+    }
+
+    private func startAnalysis(data: Data, mimeType: String) {
         analysis.analyze(data: data, mimeType: mimeType, provider: provider ?? selectedProvider.makeProvider())
     }
 
@@ -539,7 +577,6 @@ struct PhotoMealView: View {
                 throw MealDraftError.missingCalories
             }
 
-            let photoStore = MealPhotoStore()
             let meal = try MealEntryFactory.makePhotoAIEntry(
                 from: draft,
                 mealType: mealType,
@@ -547,7 +584,12 @@ struct PhotoMealView: View {
                 imageLocalPath: nil,
                 providerName: draftProviderName
             )
-            let imageLocalPath = try photoStore.save(data: data, mimeType: mimeType)
+            let photoStore = MealPhotoStore()
+            let imageLocalPath = try photoStore.saveIfEnabled(
+                data: data,
+                mimeType: mimeType,
+                enabled: saveMealPhotos
+            )
             meal.imageLocalPath = imageLocalPath
 
             modelContext.insert(meal)
@@ -557,7 +599,9 @@ struct PhotoMealView: View {
                 isSaveConfirmationPresented = true
             } catch {
                 modelContext.delete(meal)
-                try? photoStore.remove(relativePath: imageLocalPath)
+                if let imageLocalPath {
+                    try? photoStore.remove(relativePath: imageLocalPath)
+                }
                 throw error
             }
         } catch {

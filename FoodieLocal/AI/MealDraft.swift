@@ -278,6 +278,18 @@ struct MealComponentEditorState: Identifiable, Equatable {
             carbsGrams: try parseOptional(carbsGrams, field: "углеводов компонента")
         )
     }
+
+    var nutritionValues: NutritionValues? {
+        guard
+            let calories = FoodieNumberParser.double(from: calories),
+            let protein = FoodieNumberParser.double(from: proteinGrams),
+            let fat = FoodieNumberParser.double(from: fatGrams),
+            let carbs = FoodieNumberParser.double(from: carbsGrams)
+        else { return nil }
+
+        let values = NutritionValues(calories: calories, protein: protein, fat: fat, carbs: carbs)
+        return values.isValid ? values : nil
+    }
 }
 
 struct MealDraftEditorState: Equatable {
@@ -339,15 +351,48 @@ struct MealDraftEditorState: Equatable {
         self.confidence = confidence
     }
 
+    var nutritionValues: NutritionValues? {
+        guard
+            let calories = FoodieNumberParser.double(from: calories),
+            let protein = FoodieNumberParser.double(from: protein),
+            let fat = FoodieNumberParser.double(from: fat),
+            let carbs = FoodieNumberParser.double(from: carbs)
+        else { return nil }
+
+        let values = NutritionValues(calories: calories, protein: protein, fat: fat, carbs: carbs)
+        return values.isValid ? values : nil
+    }
+
+    private var completeComponentNutrition: NutritionValues? {
+        guard !components.isEmpty else { return nil }
+        let values = components.compactMap(\.nutritionValues)
+        guard values.count == components.count else { return nil }
+        return NutritionCalculator.total(for: values)
+    }
+
+    mutating func recalculateNutritionFromComponents() {
+        guard let total = completeComponentNutrition else { return }
+        calories = String(describing: total.calories)
+        protein = String(describing: total.protein)
+        fat = String(describing: total.fat)
+        carbs = String(describing: total.carbs)
+    }
+
     func makeDraft() throws -> MealDraft {
-        try MealDraft(
+        let componentDrafts = try components.map { try $0.makeDraft() }
+        let calories = try parseOptional(calories, field: "калорий")
+        let protein = try parseOptional(protein, field: "белка")
+        let fat = try parseOptional(fat, field: "жиров")
+        let carbs = try parseOptional(carbs, field: "углеводов")
+
+        return try MealDraft(
             dishName: name,
             estimatedWeightGrams: try parseOptional(weight, field: "веса"),
-            calories: try parseOptional(calories, field: "калорий"),
-            proteinGrams: try parseOptional(protein, field: "белка"),
-            fatGrams: try parseOptional(fat, field: "жиров"),
-            carbsGrams: try parseOptional(carbs, field: "углеводов"),
-            components: try components.map { try $0.makeDraft() },
+            calories: calories,
+            proteinGrams: protein,
+            fatGrams: fat,
+            carbsGrams: carbs,
+            components: componentDrafts,
             confidence: confidence,
             notes: notes
         )
@@ -362,6 +407,41 @@ enum MealEntryFactory {
         imageLocalPath: String?,
         providerName: String
     ) throws -> MealEntry {
+        try makeAIEntry(
+            from: draft,
+            mealType: mealType,
+            consumedAt: consumedAt,
+            imageLocalPath: imageLocalPath,
+            providerName: providerName,
+            source: .photoAI
+        )
+    }
+
+    static func makeTextAIEntry(
+        from draft: MealDraft,
+        mealType: MealType,
+        consumedAt: Date,
+        providerName: String
+    ) throws -> MealEntry {
+        try makeAIEntry(
+            from: draft,
+            mealType: mealType,
+            consumedAt: consumedAt,
+            imageLocalPath: nil,
+            providerName: providerName,
+            source: .textAI
+        )
+    }
+
+    private static func makeAIEntry(
+        from draft: MealDraft,
+        mealType: MealType,
+        consumedAt: Date,
+        imageLocalPath: String?,
+        providerName: String,
+        source: EntrySource
+    ) throws -> MealEntry {
+        try draft.validate()
         guard let calories = draft.calories else {
             throw MealDraftError.missingCalories
         }
@@ -397,7 +477,7 @@ enum MealEntryFactory {
             fat: draft.fatGrams ?? 0,
             carbs: draft.carbsGrams ?? 0,
             estimatedWeight: draft.estimatedWeightGrams,
-            source: .photoAI,
+            source: source,
             aiConfidence: draft.confidence,
             aiProvider: providerName,
             imageLocalPath: imageLocalPath,

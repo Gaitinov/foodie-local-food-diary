@@ -2,12 +2,23 @@ import SwiftUI
 
 struct AIProviderPicker: View {
     @Environment(\.scenePhase) private var scenePhase
-    @Binding var selection: PhotoAIProviderChoice
+    @Binding var selection: AIProviderChoice
     @Binding var appleAvailability: AppleIntelligenceAvailability
+    let requiresImages: Bool
+
+    init(
+        selection: Binding<AIProviderChoice>,
+        appleAvailability: Binding<AppleIntelligenceAvailability>,
+        requiresImages: Bool = false
+    ) {
+        _selection = selection
+        _appleAvailability = appleAvailability
+        self.requiresImages = requiresImages
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(PhotoAIProviderChoice.allCases) { choice in
+            ForEach(AIProviderChoice.allCases) { choice in
                 Button {
                     selection = choice
                 } label: {
@@ -41,16 +52,16 @@ struct AIProviderPicker: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text("Apple recognition uses English names. Calories, weight and macros must be entered manually. Photos stay on this device.")
+                Text(AppLocalization.string("Apple Intelligence uses English names. Weight and nutrition are approximate estimates; review them before saving. Data stays on this device."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Button("Check availability again") { refreshAvailability() }
+                Button(AppLocalization.string("Check availability again")) { refreshAvailability() }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("provider.checkAvailability")
             } else {
-                Text("Gemini receives the selected photo only when you tap Analyze meal. No provider is selected automatically on failure.")
+                Text(AppLocalization.string("Gemini receives only the meal input after you tap Analyze. No provider is selected automatically on failure."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -63,6 +74,6 @@ struct AIProviderPicker: View {
     }
 
     private func refreshAvailability() {
-        appleAvailability = .current
+        appleAvailability = .current(requiresImages: requiresImages)
     }
 }

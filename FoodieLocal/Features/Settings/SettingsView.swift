@@ -5,8 +5,9 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var goals: [DailyGoals]
 
-    @AppStorage(PhotoAIProviderChoice.defaultsKey) private var selectedProvider: PhotoAIProviderChoice = .gemini
-    @State private var appleAvailability = AppleIntelligenceAvailability.current
+    @AppStorage(AIProviderChoice.defaultsKey) private var selectedProvider: AIProviderChoice = AIProviderChoice.defaultChoice(requiresImages: false)
+    @AppStorage(FoodieSettings.saveMealPhotosKey) private var saveMealPhotos = false
+    @State private var appleAvailability = AppleIntelligenceAvailability.current(requiresImages: false)
     @State private var calories = "2100"
     @State private var protein = "140"
     @State private var fat = "70"
@@ -27,7 +28,11 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         macSettingsSection("AI Provider") {
-                            AIProviderPicker(selection: $selectedProvider, appleAvailability: $appleAvailability)
+                            AIProviderPicker(
+                                selection: $selectedProvider,
+                                appleAvailability: $appleAvailability,
+                                requiresImages: false
+                            )
                             if selectedProvider == .gemini {
                                 aiProviderContent
                             }
@@ -56,8 +61,13 @@ struct SettingsView: View {
 
                         macSettingsSection("Приватность") {
                             VStack(alignment: .leading, spacing: 8) {
-                                Label("Фотографии сохраняются после подтверждения", systemImage: "lock.fill")
-                                Text("Изображение сохраняется локально вместе с подтверждённой записью.")
+                                Toggle("Сохранять фотографии еды", isOn: $saveMealPhotos)
+                                    .accessibilityLabel(AppLocalization.string("Сохранять фотографии еды"))
+                                Text(AppLocalization.string(
+                                    saveMealPhotos
+                                        ? "Фотография сохраняется локально после подтверждения."
+                                        : "Фото используется для анализа, но не сохраняется в дневнике."
+                                ))
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -95,7 +105,11 @@ struct SettingsView: View {
 #else
             Form {
                 Section {
-                    AIProviderPicker(selection: $selectedProvider, appleAvailability: $appleAvailability)
+                    AIProviderPicker(
+                        selection: $selectedProvider,
+                        appleAvailability: $appleAvailability,
+                        requiresImages: false
+                    )
                     if selectedProvider == .gemini {
                         LabeledContent(
                             "Статус",
@@ -115,12 +129,12 @@ struct SettingsView: View {
                                 .font(.footnote)
                                 .foregroundStyle(geminiKeyMessageIsError ? .red : .green)
                         }
-                        Text("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото в Gemini.")
+                        Text(AppLocalization.string("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото или текста в Gemini."))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("AI Provider")
+                    Text(AppLocalization.string("AI Provider"))
                 }
 
                 Section {
@@ -141,8 +155,12 @@ struct SettingsView: View {
                 }
 
                 Section("Приватность") {
-                    Label("Фотографии сохраняются после подтверждения", systemImage: "lock.fill")
-                    Text("Изображение сохраняется локально вместе с подтверждённой записью.")
+                    Toggle("Сохранять фотографии еды", isOn: $saveMealPhotos)
+                    Text(AppLocalization.string(
+                        saveMealPhotos
+                            ? "Фотография сохраняется локально после подтверждения."
+                            : "Фото используется для анализа, но не сохраняется в дневнике."
+                    ))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -214,7 +232,7 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото в Gemini.")
+            Text(AppLocalization.string("Модель: Gemini 3.5 Flash-Lite. Ключ хранится только в Keychain и нужен для отправки фото или текста в Gemini."))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
