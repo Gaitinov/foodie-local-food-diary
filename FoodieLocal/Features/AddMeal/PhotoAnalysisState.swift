@@ -48,7 +48,9 @@ final class PhotoAnalysisState: ObservableObject {
                 try Task.checkCancellation()
                 try draft.validate()
                 guard let self, self.requestID == id else { return }
-                self.form = MealDraftEditorState(draft: draft)
+                var form = MealDraftEditorState(draft: draft)
+                form.recalculateNutritionFromComponents()
+                self.form = form
                 self.uncertainties = draft.uncertainties
                 self.draftProviderName = providerName
             } catch {

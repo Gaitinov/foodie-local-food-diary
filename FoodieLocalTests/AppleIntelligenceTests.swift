@@ -300,6 +300,7 @@ final class PhotoAnalysisStateTests: XCTestCase {
         let provider = ImmediateDescriptionProvider(result: .success(try MealDraft(
             dishName: "Гречка с яйцами",
             calories: 520,
+            uncertainties: ["Количество масла неизвестно"],
             notes: "Проверить количество масла"
         )))
 
@@ -311,7 +312,42 @@ final class PhotoAnalysisStateTests: XCTestCase {
         XCTAssertTrue(state.isDraftReady)
         XCTAssertEqual(state.form.name, "Гречка с яйцами")
         XCTAssertEqual(state.form.calories, "520.0")
+        XCTAssertEqual(state.uncertainties, ["Количество масла неизвестно"])
         XCTAssertEqual(state.draftProviderName, provider.displayName)
+    }
+
+    func testCompletedComponentsRecalculateTotalsWhenDraftArrives() async throws {
+        let state = PhotoAnalysisState()
+        let provider = ImmediatePhotoProvider(result: .success(try MealDraft(
+            dishName: "Овсянка с бананом",
+            calories: 999,
+            proteinGrams: 99,
+            fatGrams: 99,
+            carbsGrams: 99,
+            components: [
+                MealComponentDraft(
+                    name: "Овсянка",
+                    calories: 320,
+                    proteinGrams: 10,
+                    fatGrams: 8,
+                    carbsGrams: 52
+                ),
+                MealComponentDraft(
+                    name: "Банан",
+                    calories: 100,
+                    proteinGrams: 1,
+                    fatGrams: 0,
+                    carbsGrams: 25
+                )
+            ]
+        )))
+
+        await state.analyze(data: Data([1]), mimeType: "image/png", provider: provider).value
+
+        XCTAssertEqual(state.form.calories, "420.0")
+        XCTAssertEqual(state.form.protein, "11.0")
+        XCTAssertEqual(state.form.fat, "8.0")
+        XCTAssertEqual(state.form.carbs, "77.0")
     }
 
     func testFailureDoesNotCreateDraftAndRetryClearsError() async throws {

@@ -373,6 +373,29 @@ final class MealDraftContractTests: XCTestCase {
 }
 
 final class MealDraftEditorTests: XCTestCase {
+    func testTopLevelAndComponentNutritionUseTheSameLocalizedParsing() throws {
+        let draft = try MealDraft(
+            dishName: "Овсянка",
+            components: [MealComponentDraft(name: "Овсянка")]
+        )
+        var editor = MealDraftEditorState(draft: draft)
+        editor.calories = "420,5"
+        editor.protein = "12,5"
+        editor.fat = "9,25"
+        editor.carbs = "65,75"
+        editor.components[0].calories = editor.calories
+        editor.components[0].proteinGrams = editor.protein
+        editor.components[0].fatGrams = editor.fat
+        editor.components[0].carbsGrams = editor.carbs
+
+        let expected = NutritionValues(calories: 420.5, protein: 12.5, fat: 9.25, carbs: 65.75)
+        XCTAssertEqual(editor.nutritionValues, expected)
+        XCTAssertEqual(editor.components[0].nutritionValues, expected)
+
+        editor.components[0].fatGrams = "-1"
+        XCTAssertNil(editor.components[0].nutritionValues)
+    }
+
     func testComponentChangesRecalculateMealTotalsBeforeSave() throws {
         let draft = try MealDraft(
             dishName: "Овсянка",

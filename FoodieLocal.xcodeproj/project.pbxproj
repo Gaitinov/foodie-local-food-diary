@@ -13,6 +13,7 @@
 		A10000000000000000000026 /* AIProviderPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000026 /* AIProviderPicker.swift */; };
 		A10000000000000000000027 /* TextMealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000027 /* TextMealView.swift */; };
 		A10000000000000000000028 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000028 /* AppSettings.swift */; };
+		A10000000000000000000029 /* MealDraftEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000029 /* MealDraftEditorView.swift */; };
 		B10000000000000000000002 /* AppleIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* AppleIntelligenceTests.swift */; };
 		B10000000000000000000003 /* TestPhotos in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* TestPhotos */; };
 		A10000000000000000000001 /* FoodieLocalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* FoodieLocalApp.swift */; };
@@ -89,6 +90,7 @@
 		A2000000000000000000001C /* PhotoMealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoMealView.swift; sourceTree = "<group>"; };
 		A20000000000000000000027 /* TextMealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealView.swift; sourceTree = "<group>"; };
 		A20000000000000000000028 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		A20000000000000000000029 /* MealDraftEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealDraftEditorView.swift; sourceTree = "<group>"; };
 		A2000000000000000000001D /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocalization.swift; sourceTree = "<group>"; };
 		A20000000000000000000021 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		A20000000000000000000022 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -219,6 +221,7 @@
 				A2000000000000000000000F /* ManualMealView.swift */,
 				A2000000000000000000001C /* PhotoMealView.swift */,
 				A20000000000000000000027 /* TextMealView.swift */,
+				A20000000000000000000029 /* MealDraftEditorView.swift */,
 				A20000000000000000000025 /* PhotoAnalysisState.swift */,
 			);
 			path = AddMeal;
@@ -408,6 +411,7 @@
 				A1000000000000000000000F /* ManualMealView.swift in Sources */,
 				A1000000000000000000001C /* PhotoMealView.swift in Sources */,
 				A10000000000000000000027 /* TextMealView.swift in Sources */,
+				A10000000000000000000029 /* MealDraftEditorView.swift in Sources */,
 				A10000000000000000000028 /* AppSettings.swift in Sources */,
 				A10000000000000000000010 /* MealDetailView.swift in Sources */,
 				A10000000000000000000011 /* HistoryView.swift in Sources */,

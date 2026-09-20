@@ -37,6 +37,7 @@
 "AI creates an editable draft. Nothing is saved until you review and confirm it." = "AI создаст редактируемый черновик. Ничего не сохранится без вашей проверки и подтверждения.";
 "Analyzes the photo using the selected provider and creates an editable draft" = "Распознаёт фото выбранным провайдером и создаёт редактируемый черновик";
 "Cancel analysis" = "Отменить анализ";
+"Analyzes the description with the selected provider and creates an editable draft" = "Анализирует описание выбранным провайдером и создаёт редактируемый черновик";
 "Analyze again" = "Распознать заново";
 "Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline." = "Распознайте фото через Apple Intelligence или Gemini либо добавьте блюдо вручную без интернета.";
 "Use Apple Intelligence or Gemini for a photo or description, or enter the meal manually offline." = "Используйте Apple Intelligence или Gemini для фото или описания либо добавьте блюдо вручную без интернета.";

@@ -37,6 +37,7 @@
 "AI creates an editable draft. Nothing is saved until you review and confirm it." = "AI creates an editable draft. Nothing is saved until you review and confirm it.";
 "Analyzes the photo using the selected provider and creates an editable draft" = "Analyzes the photo using the selected provider and creates an editable draft";
 "Cancel analysis" = "Cancel analysis";
+"Analyzes the description with the selected provider and creates an editable draft" = "Analyzes the description with the selected provider and creates an editable draft";
 "Analyze again" = "Analyze again";
 "Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline." = "Choose photo recognition with Apple Intelligence or Gemini, or enter your meal manually offline.";
 "Use Apple Intelligence or Gemini for a photo or description, or enter the meal manually offline." = "Use Apple Intelligence or Gemini for a photo or description, or enter the meal manually offline.";

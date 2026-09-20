@@ -280,15 +280,12 @@ struct MealComponentEditorState: Identifiable, Equatable {
     }
 
     var nutritionValues: NutritionValues? {
-        guard
-            let calories = FoodieNumberParser.double(from: calories),
-            let protein = FoodieNumberParser.double(from: proteinGrams),
-            let fat = FoodieNumberParser.double(from: fatGrams),
-            let carbs = FoodieNumberParser.double(from: carbsGrams)
-        else { return nil }
-
-        let values = NutritionValues(calories: calories, protein: protein, fat: fat, carbs: carbs)
-        return values.isValid ? values : nil
+        parsedNutritionValues(
+            calories: calories,
+            protein: proteinGrams,
+            fat: fatGrams,
+            carbs: carbsGrams
+        )
     }
 }
 
@@ -352,15 +349,12 @@ struct MealDraftEditorState: Equatable {
     }
 
     var nutritionValues: NutritionValues? {
-        guard
-            let calories = FoodieNumberParser.double(from: calories),
-            let protein = FoodieNumberParser.double(from: protein),
-            let fat = FoodieNumberParser.double(from: fat),
-            let carbs = FoodieNumberParser.double(from: carbs)
-        else { return nil }
-
-        let values = NutritionValues(calories: calories, protein: protein, fat: fat, carbs: carbs)
-        return values.isValid ? values : nil
+        parsedNutritionValues(
+            calories: calories,
+            protein: protein,
+            fat: fat,
+            carbs: carbs
+        )
     }
 
     private var completeComponentNutrition: NutritionValues? {
@@ -547,4 +541,21 @@ private func parseOptional(_ text: String, field: String) throws -> Double? {
         throw MealDraftError.invalidValue(field)
     }
     return value
+}
+
+private func parsedNutritionValues(
+    calories: String,
+    protein: String,
+    fat: String,
+    carbs: String
+) -> NutritionValues? {
+    guard
+        let calories = FoodieNumberParser.double(from: calories),
+        let protein = FoodieNumberParser.double(from: protein),
+        let fat = FoodieNumberParser.double(from: fat),
+        let carbs = FoodieNumberParser.double(from: carbs)
+    else { return nil }
+
+    let values = NutritionValues(calories: calories, protein: protein, fat: fat, carbs: carbs)
+    return values.isValid ? values : nil
 }
