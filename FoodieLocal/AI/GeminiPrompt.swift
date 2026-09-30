@@ -129,7 +129,7 @@ enum GeminiPrompt {
                     ],
                     additionalProperties: false
                 ),
-                maxItems: 20
+                maxItems: NutritionInputLimits.maximumComponents
             ),
             "confidence": .init(
                 type: .single("string"),

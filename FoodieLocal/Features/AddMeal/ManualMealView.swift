@@ -2,6 +2,10 @@ import SwiftData
 import SwiftUI
 
 struct ManualMealView: View {
+    private enum ValidationField: Equatable {
+        case name, weight, calories, protein, fat, carbs, save
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
@@ -16,6 +20,8 @@ struct ManualMealView: View {
     @State private var mealType: MealType = .lunch
     @State private var consumedAt = Date.now
     @State private var validationMessage: String?
+    @State private var validationField: ValidationField?
+    @AccessibilityFocusState(for: .voiceOver) private var isValidationFocused: Bool
     @State private var isSaveConfirmationPresented = false
 
     init(onSaved: @escaping () -> Void = {}) {
@@ -57,13 +63,6 @@ struct ManualMealView: View {
                         nutritionField("Углеводы", text: $carbs, unit: "г")
                     }
 
-                    if let validationMessage {
-                        macOSFormSection("Проверка") {
-                            Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.red)
-                                .accessibilityAddTraits(.isStaticText)
-                        }
-                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 16)
@@ -71,10 +70,23 @@ struct ManualMealView: View {
                 .frame(width: 390, alignment: .topLeading)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                MobileMacPrimaryButton(title: "Сохранить") {
-                    save()
+                VStack(spacing: 8) {
+                    if let validationMessage {
+                        Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isStaticText)
+                            .accessibilityFocused($isValidationFocused)
+                            .accessibilityIdentifier("manual-meal.validation")
+                    }
+
+                    MobileMacPrimaryButton(title: "Сохранить") {
+                        save()
+                    }
+                    .accessibilityIdentifier("manual-meal.save")
                 }
-                .accessibilityIdentifier("manual-meal.save")
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(.thinMaterial)
@@ -116,6 +128,7 @@ struct ManualMealView: View {
                     Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                         .accessibilityAddTraits(.isStaticText)
+                        .accessibilityFocused($isValidationFocused)
                 }
             }
         }
@@ -133,6 +146,22 @@ struct ManualMealView: View {
             }
         }
 #endif
+        .onChange(of: name) { _, value in updateNameValidation(value) }
+        .onChange(of: weight) { _, value in
+            clearValidationIfCorrected(.weight, isValid: isValidOptionalValue(value, rule: .portionWeight))
+        }
+        .onChange(of: calories) { _, value in
+            clearValidationIfCorrected(.calories, isValid: FoodieNumberParser.validatedDouble(from: value, field: .mealCalories) != nil)
+        }
+        .onChange(of: protein) { _, value in
+            clearValidationIfCorrected(.protein, isValid: isValidOptionalValue(value, rule: .mealMacroGrams))
+        }
+        .onChange(of: fat) { _, value in
+            clearValidationIfCorrected(.fat, isValid: isValidOptionalValue(value, rule: .mealMacroGrams))
+        }
+        .onChange(of: carbs) { _, value in
+            clearValidationIfCorrected(.carbs, isValid: isValidOptionalValue(value, rule: .mealMacroGrams))
+        }
         .alert("Запись сохранена", isPresented: $isSaveConfirmationPresented) {
             Button("Готово") {
                 onSaved()
@@ -209,19 +238,27 @@ struct ManualMealView: View {
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            validationMessage = AppLocalization.string("Введите название блюда.")
+            setValidation(AppLocalization.string("Введите название блюда."), for: .name)
+            return
+        }
+        guard trimmedName.count <= NutritionInputLimits.maximumNameLength else {
+            setValidation(AppLocalization.string("Meal name cannot exceed 200 characters."), for: .name)
             return
         }
 
-        guard let caloriesValue = FoodieNumberParser.double(from: calories), caloriesValue >= 0 else {
-            validationMessage = AppLocalization.string("Укажите неотрицательное значение калорий.")
+        guard let caloriesValue = validValue(
+            from: calories,
+            field: "калорий",
+            rule: .mealCalories,
+            validationField: .calories
+        ) else {
             return
         }
 
-        guard let proteinValue = nonNegativeValue(from: protein, field: "белка"),
-              let fatValue = nonNegativeValue(from: fat, field: "жиров"),
-              let carbsValue = nonNegativeValue(from: carbs, field: "углеводов"),
-              let weightValue = optionalNonNegativeValue(from: weight, field: "веса") else {
+        guard let proteinValue = optionalMacroValue(from: protein, field: "белка", validationField: .protein),
+              let fatValue = optionalMacroValue(from: fat, field: "жиров", validationField: .fat),
+              let carbsValue = optionalMacroValue(from: carbs, field: "углеводов", validationField: .carbs),
+              let weightValue = optionalWeightValue(from: weight) else {
             return
         }
 
@@ -251,28 +288,79 @@ struct ManualMealView: View {
             try modelContext.save()
             isSaveConfirmationPresented = true
         } catch {
-            validationMessage = AppLocalization.string("Не удалось сохранить запись. Попробуйте ещё раз.")
+            modelContext.delete(meal)
+            setValidation(AppLocalization.string("Не удалось сохранить запись. Попробуйте ещё раз."), for: .save)
         }
     }
 
-    private func nonNegativeValue(from text: String, field: String) -> Double? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.isEmpty == false else { return 0 }
-        guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = AppLocalization.invalidValue(field: field)
+    private func validValue(
+        from text: String,
+        field: String,
+        rule: NutritionInputField,
+        validationField: ValidationField
+    ) -> Double? {
+        guard let value = FoodieNumberParser.validatedDouble(from: text, field: rule) else {
+            setValidation(AppLocalization.invalidValue(field: field, rule: rule), for: validationField)
             return nil
         }
         return value
     }
 
-    private func optionalNonNegativeValue(from text: String, field: String) -> Double?? {
+    private func optionalMacroValue(
+        from text: String,
+        field: String,
+        validationField: ValidationField
+    ) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.isEmpty == false else { return .some(nil) }
-        guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = AppLocalization.invalidValue(field: field)
-            return nil
-        }
+        guard !trimmed.isEmpty else { return 0 }
+        return validValue(from: trimmed, field: field, rule: .mealMacroGrams, validationField: validationField)
+    }
+
+    private func optionalWeightValue(from text: String) -> Double?? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .some(nil) }
+        guard let value = validValue(
+            from: trimmed,
+            field: "веса",
+            rule: .portionWeight,
+            validationField: .weight
+        ) else { return nil }
         return .some(value)
+    }
+
+    private func isValidOptionalValue(_ value: String, rule: NutritionInputField) -> Bool {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || FoodieNumberParser.validatedDouble(from: trimmed, field: rule) != nil
+    }
+
+    private func setValidation(_ message: String, for field: ValidationField) {
+        validationMessage = message
+        validationField = field
+        isValidationFocused = true
+    }
+
+    private func updateNameValidation(_ value: String) {
+        guard validationField == .name else { return }
+
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            validationMessage = AppLocalization.string("Введите название блюда.")
+        } else if trimmed.count > NutritionInputLimits.maximumNameLength {
+            validationMessage = AppLocalization.string("Meal name cannot exceed 200 characters.")
+        } else {
+            clearValidation()
+        }
+    }
+
+    private func clearValidationIfCorrected(_ field: ValidationField, isValid: Bool) {
+        guard validationField == field, isValid else { return }
+        clearValidation()
+    }
+
+    private func clearValidation() {
+        validationMessage = nil
+        validationField = nil
+        isValidationFocused = false
     }
 }
 

@@ -2,6 +2,10 @@ import SwiftData
 import SwiftUI
 
 struct SettingsView: View {
+    private enum GoalField: Equatable {
+        case calories, protein, fat, carbs, save
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Query private var goals: [DailyGoals]
 
@@ -18,6 +22,8 @@ struct SettingsView: View {
     @State private var geminiKeyMessageIsError = false
     @State private var message: String?
     @State private var messageIsError = false
+    @State private var messageField: GoalField?
+    @AccessibilityFocusState(for: .voiceOver) private var isMessageFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -50,6 +56,7 @@ struct SettingsView: View {
                                         .font(.footnote)
                                         .foregroundStyle(messageIsError ? .red : .green)
                                         .fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityFocused($isMessageFocused)
                                 }
 
                                 Text("Цели применяются к прогрессу на экранах дневника и истории.")
@@ -147,6 +154,7 @@ struct SettingsView: View {
                         Text(message)
                             .font(.footnote)
                             .foregroundStyle(messageIsError ? .red : .green)
+                            .accessibilityFocused($isMessageFocused)
                     }
                 } header: {
                     Text("Дневные цели")
@@ -188,6 +196,26 @@ struct SettingsView: View {
         .onAppear {
             loadGoals()
             loadGeminiAPIKeyStatus()
+        }
+        .onChange(of: calories) { _, value in
+            clearGoalMessageWhenCorrected(
+                .calories, text: value, rule: .dailyCalories, previousValue: (goals.first ?? DailyGoals()).calories
+            )
+        }
+        .onChange(of: protein) { _, value in
+            clearGoalMessageWhenCorrected(
+                .protein, text: value, rule: .dailyMacroGrams, previousValue: (goals.first ?? DailyGoals()).protein
+            )
+        }
+        .onChange(of: fat) { _, value in
+            clearGoalMessageWhenCorrected(
+                .fat, text: value, rule: .dailyMacroGrams, previousValue: (goals.first ?? DailyGoals()).fat
+            )
+        }
+        .onChange(of: carbs) { _, value in
+            clearGoalMessageWhenCorrected(
+                .carbs, text: value, rule: .dailyMacroGrams, previousValue: (goals.first ?? DailyGoals()).carbs
+            )
         }
     }
 
@@ -280,22 +308,48 @@ struct SettingsView: View {
 
     private func loadGoals() {
         guard let current = goals.first else { return }
-        calories = String(current.calories)
-        protein = String(current.protein)
-        fat = String(current.fat)
-        carbs = String(current.carbs)
+        calories = current.calories.foodieEditableNumber
+        protein = current.protein.foodieEditableNumber
+        fat = current.fat.foodieEditableNumber
+        carbs = current.carbs.foodieEditableNumber
     }
 
     private func saveGoals() {
-        guard let caloriesValue = nonNegative(calories, title: "калорий"),
-              let proteinValue = nonNegative(protein, title: "белка"),
-              let fatValue = nonNegative(fat, title: "жиров"),
-              let carbsValue = nonNegative(carbs, title: "углеводов") else {
+        let isNewGoal = goals.isEmpty
+        let current = goals.first ?? DailyGoals()
+        let originalValues = current.nutritionValues
+        guard let caloriesValue = goalValue(
+                  calories,
+                  title: "Калории",
+                  rule: .dailyCalories,
+                  previousValue: current.calories,
+                  field: .calories
+              ),
+              let proteinValue = goalValue(
+                  protein,
+                  title: "Белки",
+                  rule: .dailyMacroGrams,
+                  previousValue: current.protein,
+                  field: .protein
+              ),
+              let fatValue = goalValue(
+                  fat,
+                  title: "Жиры",
+                  rule: .dailyMacroGrams,
+                  previousValue: current.fat,
+                  field: .fat
+              ),
+              let carbsValue = goalValue(
+                  carbs,
+                  title: "Углеводы",
+                  rule: .dailyMacroGrams,
+                  previousValue: current.carbs,
+                  field: .carbs
+              ) else {
             return
         }
 
-        let current = goals.first ?? DailyGoals()
-        if goals.isEmpty {
+        if isNewGoal {
             modelContext.insert(current)
         }
         current.calories = caloriesValue
@@ -307,9 +361,21 @@ struct SettingsView: View {
             try modelContext.save()
             message = AppLocalization.string("Цели сохранены.")
             messageIsError = false
+            messageField = nil
+            isMessageFocused = false
         } catch {
+            if isNewGoal {
+                modelContext.delete(current)
+            } else {
+                current.calories = originalValues.calories
+                current.protein = originalValues.protein
+                current.fat = originalValues.fat
+                current.carbs = originalValues.carbs
+            }
             message = AppLocalization.string("Не удалось сохранить цели. Попробуйте ещё раз.")
             messageIsError = true
+            messageField = .save
+            isMessageFocused = true
         }
     }
 
@@ -356,13 +422,40 @@ struct SettingsView: View {
         }
     }
 
-    private func nonNegative(_ text: String, title: String) -> Double? {
-        guard let value = FoodieNumberParser.double(from: text), value.isFinite, value >= 0 else {
-            message = AppLocalization.nonNegativeGoal(field: title)
+    private func goalValue(
+        _ text: String,
+        title: String,
+        rule: NutritionInputField,
+        previousValue: Double,
+        field: GoalField
+    ) -> Double? {
+        guard let value = FoodieNumberParser.double(from: text), value >= 0,
+              rule.accepts(value, preserving: previousValue) else {
+            message = AppLocalization.invalidValue(field: title, rule: rule)
             messageIsError = true
+            messageField = field
+            isMessageFocused = true
             return nil
         }
         return value
+    }
+
+    private func clearGoalMessageWhenCorrected(
+        _ field: GoalField,
+        text: String,
+        rule: NutritionInputField,
+        previousValue: Double
+    ) {
+        guard message != nil else { return }
+        if messageIsError {
+            guard messageField == field,
+                  let value = FoodieNumberParser.double(from: text), value >= 0,
+                  rule.accepts(value, preserving: previousValue) else { return }
+        }
+        message = nil
+        messageIsError = false
+        messageField = nil
+        isMessageFocused = false
     }
 }
 

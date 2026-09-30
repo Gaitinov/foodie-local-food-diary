@@ -54,8 +54,7 @@ struct PhotoMealView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
 #if os(macOS)
                 MobileMacNavigationBar(title: "По фото", onBack: { dismiss() })
 #endif
@@ -91,7 +90,7 @@ struct PhotoMealView: View {
                     }
                 }
 #endif
-            }
+        }
 #if os(iOS)
             .navigationTitle(AppLocalization.string("По фото"))
             .navigationBarTitleDisplayMode(.inline)
@@ -110,7 +109,9 @@ struct PhotoMealView: View {
                 }
             }
 #endif
-        }
+#if os(macOS)
+        .navigationBarBackButtonHidden(true)
+#endif
         .onChange(of: selectedItem) { _, item in
             loadPhoto(from: item)
         }

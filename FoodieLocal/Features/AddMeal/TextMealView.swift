@@ -34,8 +34,7 @@ struct TextMealView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
 #if os(macOS)
                 MobileMacNavigationBar(title: "Описание", onBack: { dismiss() })
 #endif
@@ -69,7 +68,7 @@ struct TextMealView: View {
                     }
                 }
 #endif
-            }
+        }
 #if os(iOS)
             .navigationTitle(AppLocalization.string("Описание"))
             .navigationBarTitleDisplayMode(.inline)
@@ -86,7 +85,9 @@ struct TextMealView: View {
                 }
             }
 #endif
-        }
+#if os(macOS)
+        .navigationBarBackButtonHidden(true)
+#endif
         .onChange(of: analysis.failure) { _, failure in
             guard let failure else { return }
             errorMessage = failure.message
@@ -262,19 +263,27 @@ struct TextMealView: View {
         guard isDraftReady, !isAnalyzing, !didSave,
               let providerName = analysis.draftProviderName else { return }
 
+        let meal: MealEntry
         do {
             let draft = try analysis.form.makeDraft()
-            let meal = try MealEntryFactory.makeTextAIEntry(
+            meal = try MealEntryFactory.makeTextAIEntry(
                 from: draft,
                 mealType: mealType,
                 consumedAt: consumedAt,
                 providerName: providerName
             )
-            modelContext.insert(meal)
+        } catch {
+            present(error)
+            return
+        }
+
+        modelContext.insert(meal)
+        do {
             try modelContext.save()
             didSave = true
             isSaveConfirmationPresented = true
         } catch {
+            modelContext.delete(meal)
             present(error)
         }
     }

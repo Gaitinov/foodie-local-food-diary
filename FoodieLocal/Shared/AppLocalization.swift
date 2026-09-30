@@ -37,15 +37,24 @@ enum AppLocalization {
         )
     }
 
-    static func invalidValue(field: String) -> String {
-        format(
-            "Проверьте значение %@: оно должно быть неотрицательным числом.",
-            localizedField(field)
-        )
+    static func invalidValue(field: String, rule: NutritionInputField) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = AppLanguage.current.locale
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 0
+        let maximum = formatter.string(from: NSNumber(value: rule.maximum))
+            ?? String(Int(rule.maximum))
+        let key = rule.maximumIsExclusive
+            ? "Проверьте значение %@: оно должно быть неотрицательным и меньше %@."
+            : "Проверьте значение %@: оно должно быть от 0 до %@."
+        return format(key, localizedField(field), maximum)
     }
 
-    static func nonNegativeGoal(field: String) -> String {
-        format("Укажите неотрицательное значение (%@).", localizedField(field))
+    static func invalidValue(field: String) -> String {
+        format(
+            "Проверьте значение %@: оно должно быть конечным, неотрицательным числом в допустимом диапазоне.",
+            localizedField(field)
+        )
     }
 
     static func unavailableModeMessage(modeKey: String) -> String {
@@ -96,8 +105,16 @@ enum AppLocalization {
         )
     }
 
-    private static func localizedField(_ field: String) -> String {
+    static func localizedField(_ field: String) -> String {
         switch field {
+        case "Калории":
+            string("калорий")
+        case "Белки":
+            string("белка")
+        case "Жиры":
+            string("жиров")
+        case "Углеводы":
+            string("углеводов")
         case "dish_name":
             string("dish name")
         case "nutrition":

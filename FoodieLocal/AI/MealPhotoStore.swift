@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 struct MealPhotoStore {
     private let fileManager: FileManager
@@ -51,6 +52,38 @@ struct MealPhotoStore {
         case "image/heif": "heif"
         case "image/gif": "gif"
         default: "jpg"
+        }
+    }
+}
+
+enum MealDeletionResult: Equatable {
+    case deleted
+    case deletedButPhotoCleanupFailed
+}
+
+@MainActor
+enum MealEntryDeletion {
+    static func delete(
+        _ meal: MealEntry,
+        in modelContext: ModelContext,
+        photoStore: MealPhotoStore = MealPhotoStore()
+    ) throws -> MealDeletionResult {
+        let imageLocalPath = meal.imageLocalPath
+        modelContext.delete(meal)
+
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+
+        guard let imageLocalPath else { return .deleted }
+        do {
+            try photoStore.remove(relativePath: imageLocalPath)
+            return .deleted
+        } catch {
+            return .deletedButPhotoCleanupFailed
         }
     }
 }

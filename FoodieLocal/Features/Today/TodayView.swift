@@ -9,6 +9,7 @@ struct TodayView: View {
     @Query(sort: \MealEntry.consumedAt, order: .reverse) private var entries: [MealEntry]
     @Query private var goals: [DailyGoals]
     @State private var isAddMealPresented = false
+    @State private var deletionMessage: String?
 
     private var todayEntries: [MealEntry] {
         entries.filter { $0.consumedAt.foodieIsSameDay(as: .now) }
@@ -61,6 +62,16 @@ struct TodayView: View {
                 AddMealSheet()
             }
         }
+        .alert("Удалить запись", isPresented: Binding(
+            get: { deletionMessage != nil },
+            set: { if !$0 { deletionMessage = nil } }
+        )) {
+            Button("Готово", role: .cancel) {
+                deletionMessage = nil
+            }
+        } message: {
+            Text(deletionMessage ?? "")
+        }
     }
 
     @ViewBuilder
@@ -102,8 +113,13 @@ struct TodayView: View {
     }
 
     private func delete(_ meal: MealEntry) {
-        modelContext.delete(meal)
-        try? modelContext.save()
+        do {
+            if try MealEntryDeletion.delete(meal, in: modelContext) == .deletedButPhotoCleanupFailed {
+                deletionMessage = AppLocalization.string("Запись удалена, но сохранённую фотографию не удалось удалить.")
+            }
+        } catch {
+            deletionMessage = AppLocalization.string("Не удалось удалить запись. Попробуйте ещё раз.")
+        }
     }
 }
 

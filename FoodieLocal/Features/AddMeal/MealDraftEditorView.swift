@@ -57,6 +57,13 @@ struct MealDraftEditorView: View {
                 Label(AppLocalization.string("Добавить компонент"), systemImage: "plus.circle")
             }
             .buttonStyle(.borderless)
+            .disabled(form.components.count >= NutritionInputLimits.maximumComponents)
+
+            if form.components.count >= NutritionInputLimits.maximumComponents {
+                Text(AppLocalization.string("Maximum 20 components."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
 
             Text(AppLocalization.string("Заметка"))
                 .font(.headline)

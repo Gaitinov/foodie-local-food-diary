@@ -311,7 +311,7 @@ final class PhotoAnalysisStateTests: XCTestCase {
 
         XCTAssertTrue(state.isDraftReady)
         XCTAssertEqual(state.form.name, "Гречка с яйцами")
-        XCTAssertEqual(state.form.calories, "520.0")
+        XCTAssertEqual(state.form.calories, "520")
         XCTAssertEqual(state.uncertainties, ["Количество масла неизвестно"])
         XCTAssertEqual(state.draftProviderName, provider.displayName)
     }
@@ -344,10 +344,10 @@ final class PhotoAnalysisStateTests: XCTestCase {
 
         await state.analyze(data: Data([1]), mimeType: "image/png", provider: provider).value
 
-        XCTAssertEqual(state.form.calories, "420.0")
-        XCTAssertEqual(state.form.protein, "11.0")
-        XCTAssertEqual(state.form.fat, "8.0")
-        XCTAssertEqual(state.form.carbs, "77.0")
+        XCTAssertEqual(state.form.calories, "420")
+        XCTAssertEqual(state.form.protein, "11")
+        XCTAssertEqual(state.form.fat, "8")
+        XCTAssertEqual(state.form.carbs, "77")
     }
 
     func testFailureDoesNotCreateDraftAndRetryClearsError() async throws {

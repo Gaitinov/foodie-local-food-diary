@@ -59,10 +59,20 @@ struct MealComponentDraft: Codable, Equatable, Sendable {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw MealDraftError.emptyComponentName
         }
+        guard name.count <= NutritionInputLimits.maximumNameLength else {
+            throw MealDraftError.componentNameTooLong
+        }
 
-        for value in [estimatedGrams, calories, proteinGrams, fatGrams, carbsGrams].compactMap({ $0 }) {
-            guard value.isFinite, value >= 0 else {
-                throw MealDraftError.invalidValue("component nutrition")
+        let inputs: [(Double?, NutritionInputField, String)] = [
+            (estimatedGrams, .portionWeight, "веса компонента"),
+            (calories, .mealCalories, "калорий компонента"),
+            (proteinGrams, .mealMacroGrams, "белка компонента"),
+            (fatGrams, .mealMacroGrams, "жиров компонента"),
+            (carbsGrams, .mealMacroGrams, "углеводов компонента")
+        ]
+        for (value, field, label) in inputs {
+            guard FoodieNumberParser.isValid(value, for: field) else {
+                throw MealDraftError.invalidNutritionValue(field: label, rule: field)
             }
         }
     }
@@ -164,15 +174,22 @@ struct MealDraft: Codable, Equatable, Sendable {
         guard !dishName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw MealDraftError.emptyDishName
         }
-        guard dishName.count <= 200 else {
-            throw MealDraftError.invalidValue("dish_name")
+        guard dishName.count <= NutritionInputLimits.maximumNameLength else {
+            throw MealDraftError.mealNameTooLong
         }
-        for value in [estimatedWeightGrams, calories, proteinGrams, fatGrams, carbsGrams].compactMap({ $0 }) {
-            guard value.isFinite, value >= 0 else {
-                throw MealDraftError.invalidValue("nutrition")
+        let inputs: [(Double?, NutritionInputField, String)] = [
+            (estimatedWeightGrams, .portionWeight, "веса"),
+            (calories, .mealCalories, "калорий"),
+            (proteinGrams, .mealMacroGrams, "белка"),
+            (fatGrams, .mealMacroGrams, "жиров"),
+            (carbsGrams, .mealMacroGrams, "углеводов")
+        ]
+        for (value, field, label) in inputs {
+            guard FoodieNumberParser.isValid(value, for: field) else {
+                throw MealDraftError.invalidNutritionValue(field: label, rule: field)
             }
         }
-        guard components.count <= 20 else {
+        guard components.count <= NutritionInputLimits.maximumComponents else {
             throw MealDraftError.tooManyComponents
         }
         for component in components {
@@ -184,8 +201,8 @@ struct MealDraft: Codable, Equatable, Sendable {
         guard uncertainties.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
             throw MealDraftError.invalidValue("uncertainties")
         }
-        guard notes.count <= 2_000 else {
-            throw MealDraftError.invalidValue("notes")
+        guard notes.count <= NutritionInputLimits.maximumNotesLength else {
+            throw MealDraftError.notesTooLong
         }
     }
 }
@@ -194,7 +211,11 @@ enum MealDraftError: LocalizedError, Equatable {
     case unsupportedSchemaVersion(Int)
     case emptyDishName
     case emptyComponentName
+    case mealNameTooLong
+    case componentNameTooLong
+    case notesTooLong
     case invalidValue(String)
+    case invalidNutritionValue(field: String, rule: NutritionInputField)
     case tooManyComponents
     case tooManyUncertainties
     case missingCalories
@@ -207,8 +228,16 @@ enum MealDraftError: LocalizedError, Equatable {
             AppLocalization.string("Please enter a meal name.")
         case .emptyComponentName:
             AppLocalization.string("A component must have a name.")
+        case .mealNameTooLong:
+            AppLocalization.string("Meal name cannot exceed 200 characters.")
+        case .componentNameTooLong:
+            AppLocalization.string("Component name cannot exceed 200 characters.")
+        case .notesTooLong:
+            AppLocalization.string("Notes cannot exceed 2,000 characters.")
         case let .invalidValue(field):
             AppLocalization.invalidValue(field: field)
+        case let .invalidNutritionValue(field, rule):
+            AppLocalization.invalidValue(field: field, rule: rule)
         case .tooManyComponents:
             AppLocalization.string("The response contains too many meal components.")
         case .tooManyUncertainties:
@@ -243,11 +272,11 @@ struct MealComponentEditorState: Identifiable, Equatable {
     init(draft: MealComponentDraft) {
         id = UUID()
         name = draft.name
-        estimatedGrams = draft.estimatedGrams.map { String(describing: $0) } ?? ""
-        calories = draft.calories.map { String(describing: $0) } ?? ""
-        proteinGrams = draft.proteinGrams.map { String(describing: $0) } ?? ""
-        fatGrams = draft.fatGrams.map { String(describing: $0) } ?? ""
-        carbsGrams = draft.carbsGrams.map { String(describing: $0) } ?? ""
+        estimatedGrams = draft.estimatedGrams?.foodieEditableNumber ?? ""
+        calories = draft.calories?.foodieEditableNumber ?? ""
+        proteinGrams = draft.proteinGrams?.foodieEditableNumber ?? ""
+        fatGrams = draft.fatGrams?.foodieEditableNumber ?? ""
+        carbsGrams = draft.carbsGrams?.foodieEditableNumber ?? ""
     }
 
     private init(
@@ -271,11 +300,11 @@ struct MealComponentEditorState: Identifiable, Equatable {
     func makeDraft() throws -> MealComponentDraft {
         MealComponentDraft(
             name: name,
-            estimatedGrams: try parseOptional(estimatedGrams, field: "веса компонента"),
-            calories: try parseOptional(calories, field: "калорий компонента"),
-            proteinGrams: try parseOptional(proteinGrams, field: "белка компонента"),
-            fatGrams: try parseOptional(fatGrams, field: "жиров компонента"),
-            carbsGrams: try parseOptional(carbsGrams, field: "углеводов компонента")
+            estimatedGrams: try parseOptional(estimatedGrams, field: "веса компонента", rule: .portionWeight),
+            calories: try parseOptional(calories, field: "калорий компонента", rule: .mealCalories),
+            proteinGrams: try parseOptional(proteinGrams, field: "белка компонента", rule: .mealMacroGrams),
+            fatGrams: try parseOptional(fatGrams, field: "жиров компонента", rule: .mealMacroGrams),
+            carbsGrams: try parseOptional(carbsGrams, field: "углеводов компонента", rule: .mealMacroGrams)
         )
     }
 
@@ -316,11 +345,11 @@ struct MealDraftEditorState: Equatable {
 
     init(draft: MealDraft) {
         name = draft.dishName
-        weight = draft.estimatedWeightGrams.map { String(describing: $0) } ?? ""
-        calories = draft.calories.map { String(describing: $0) } ?? ""
-        protein = draft.proteinGrams.map { String(describing: $0) } ?? ""
-        fat = draft.fatGrams.map { String(describing: $0) } ?? ""
-        carbs = draft.carbsGrams.map { String(describing: $0) } ?? ""
+        weight = draft.estimatedWeightGrams?.foodieEditableNumber ?? ""
+        calories = draft.calories?.foodieEditableNumber ?? ""
+        protein = draft.proteinGrams?.foodieEditableNumber ?? ""
+        fat = draft.fatGrams?.foodieEditableNumber ?? ""
+        carbs = draft.carbsGrams?.foodieEditableNumber ?? ""
         notes = draft.notes
         components = draft.components.map(MealComponentEditorState.init)
         confidence = draft.confidence
@@ -366,22 +395,22 @@ struct MealDraftEditorState: Equatable {
 
     mutating func recalculateNutritionFromComponents() {
         guard let total = completeComponentNutrition else { return }
-        calories = String(describing: total.calories)
-        protein = String(describing: total.protein)
-        fat = String(describing: total.fat)
-        carbs = String(describing: total.carbs)
+        calories = total.calories.foodieEditableNumber
+        protein = total.protein.foodieEditableNumber
+        fat = total.fat.foodieEditableNumber
+        carbs = total.carbs.foodieEditableNumber
     }
 
     func makeDraft() throws -> MealDraft {
         let componentDrafts = try components.map { try $0.makeDraft() }
-        let calories = try parseOptional(calories, field: "калорий")
-        let protein = try parseOptional(protein, field: "белка")
-        let fat = try parseOptional(fat, field: "жиров")
-        let carbs = try parseOptional(carbs, field: "углеводов")
+        let calories = try parseOptional(calories, field: "калорий", rule: .mealCalories)
+        let protein = try parseOptional(protein, field: "белка", rule: .mealMacroGrams)
+        let fat = try parseOptional(fat, field: "жиров", rule: .mealMacroGrams)
+        let carbs = try parseOptional(carbs, field: "углеводов", rule: .mealMacroGrams)
 
         return try MealDraft(
             dishName: name,
-            estimatedWeightGrams: try parseOptional(weight, field: "веса"),
+            estimatedWeightGrams: try parseOptional(weight, field: "веса", rule: .portionWeight),
             calories: calories,
             proteinGrams: protein,
             fatGrams: fat,
@@ -534,11 +563,11 @@ private struct AnyCodingKey: CodingKey {
     }
 }
 
-private func parseOptional(_ text: String, field: String) throws -> Double? {
+private func parseOptional(_ text: String, field: String, rule: NutritionInputField) throws -> Double? {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
-    guard let value = FoodieNumberParser.double(from: trimmed), value.isFinite, value >= 0 else {
-        throw MealDraftError.invalidValue(field)
+    guard let value = FoodieNumberParser.validatedDouble(from: trimmed, field: rule) else {
+        throw MealDraftError.invalidNutritionValue(field: field, rule: rule)
     }
     return value
 }
@@ -550,10 +579,10 @@ private func parsedNutritionValues(
     carbs: String
 ) -> NutritionValues? {
     guard
-        let calories = FoodieNumberParser.double(from: calories),
-        let protein = FoodieNumberParser.double(from: protein),
-        let fat = FoodieNumberParser.double(from: fat),
-        let carbs = FoodieNumberParser.double(from: carbs)
+        let calories = FoodieNumberParser.validatedDouble(from: calories, field: .mealCalories),
+        let protein = FoodieNumberParser.validatedDouble(from: protein, field: .mealMacroGrams),
+        let fat = FoodieNumberParser.validatedDouble(from: fat, field: .mealMacroGrams),
+        let carbs = FoodieNumberParser.validatedDouble(from: carbs, field: .mealMacroGrams)
     else { return nil }
 
     let values = NutritionValues(calories: calories, protein: protein, fat: fat, carbs: carbs)

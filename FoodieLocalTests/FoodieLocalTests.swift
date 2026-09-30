@@ -50,9 +50,56 @@ final class NumberParsingTests: XCTestCase {
         XCTAssertEqual(value, 12.5, accuracy: 0.0001)
     }
 
+    func testParserUsesLocaleToDisambiguateDecimalAndGroupedNumbers() {
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,000", language: .english), 1_000)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,5", language: .english), 1.5)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,000", language: .russian), 1)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1.234", language: .russian), 1.234)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,234.5", language: .english), 1_234.5)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1.234,5", language: .russian), 1_234.5)
+    }
+
+    func testParserRejectsMalformedGroupedNumbers() {
+        XCTAssertNil(FoodieNumberParser.double(from: "12,34,56", language: .english))
+        XCTAssertNil(FoodieNumberParser.double(from: "1,23.4", language: .english))
+        XCTAssertNil(FoodieNumberParser.double(from: "1.23,4", language: .russian))
+    }
+
     func testParserRejectsBlankAndMalformedValues() {
         XCTAssertNil(FoodieNumberParser.double(from: "   "))
         XCTAssertNil(FoodieNumberParser.double(from: "not-a-number"))
+        XCTAssertNil(FoodieNumberParser.double(from: "1,2,3"))
+        XCTAssertNil(FoodieNumberParser.double(from: "NaN"))
+        XCTAssertNil(FoodieNumberParser.double(from: "Infinity"))
+        XCTAssertNil(FoodieNumberParser.double(from: "1e309"))
+    }
+
+    func testFieldLimitsRejectNegativeAndUnreasonablyLargeValues() {
+        XCTAssertEqual(FoodieNumberParser.validatedDouble(from: "0", field: .mealCalories), 0)
+        XCTAssertEqual(FoodieNumberParser.validatedDouble(from: "9999,9", field: .mealCalories), 9999.9)
+        XCTAssertNil(FoodieNumberParser.validatedDouble(from: "10000", field: .mealCalories))
+        XCTAssertNil(FoodieNumberParser.validatedDouble(from: "-1", field: .mealCalories))
+
+        XCTAssertEqual(FoodieNumberParser.validatedDouble(from: "1000", field: .mealMacroGrams), 1000)
+        XCTAssertNil(FoodieNumberParser.validatedDouble(from: "1000.1", field: .mealMacroGrams))
+        XCTAssertEqual(FoodieNumberParser.validatedDouble(from: "10000", field: .portionWeight), 10000)
+        XCTAssertNil(FoodieNumberParser.validatedDouble(from: "10000.1", field: .portionWeight))
+
+        XCTAssertEqual(FoodieNumberParser.validatedDouble(from: "100000", field: .dailyCalories), 100000)
+        XCTAssertNil(FoodieNumberParser.validatedDouble(from: "100001", field: .dailyCalories))
+        XCTAssertEqual(FoodieNumberParser.validatedDouble(from: "10000", field: .dailyMacroGrams), 10000)
+        XCTAssertNil(FoodieNumberParser.validatedDouble(from: "10001", field: .dailyMacroGrams))
+
+        let legacyCalories = 127_143_026.0
+        XCTAssertTrue(NutritionInputField.mealCalories.accepts(legacyCalories, preserving: legacyCalories))
+        XCTAssertFalse(NutritionInputField.mealCalories.accepts(legacyCalories + 1, preserving: legacyCalories))
+    }
+}
+
+final class NumberFormattingTests: XCTestCase {
+    func testEditableNumberOmitsRedundantFractionAndPreservesMeaningfulPrecision() {
+        XCTAssertEqual(2_100.0.foodieEditableNumber, "2100")
+        XCTAssertEqual(12.345.foodieEditableNumber, "12.345")
     }
 }
 
@@ -93,6 +140,13 @@ final class AppLanguageTests: XCTestCase {
     func testEnglishAndUnsupportedPreferredLanguagesResolveToEnglish() {
         XCTAssertEqual(AppLanguage.resolve(from: ["en-US"]), .english)
         XCTAssertEqual(AppLanguage.resolve(from: ["kk-KZ"]), .english)
+    }
+
+    func testGoalValidationUsesContextualNutrientLabels() {
+        XCTAssertEqual(AppLocalization.localizedField("Калории"), AppLocalization.string("калорий"))
+        XCTAssertEqual(AppLocalization.localizedField("Белки"), AppLocalization.string("белка"))
+        XCTAssertEqual(AppLocalization.localizedField("Жиры"), AppLocalization.string("жиров"))
+        XCTAssertEqual(AppLocalization.localizedField("Углеводы"), AppLocalization.string("углеводов"))
     }
 }
 
@@ -370,9 +424,50 @@ final class MealDraftContractTests: XCTestCase {
         """
         XCTAssertThrowsError(try JSONDecoder().decode(MealDraft.self, from: Data(negativeValueJSON.utf8)))
     }
+
+    func testMealDraftRejectsValuesOutsideIndividualLimits() throws {
+        XCTAssertThrowsError(try MealDraft(dishName: "Блюдо", calories: 10_000))
+        XCTAssertThrowsError(try MealDraft(dishName: "Блюдо", proteinGrams: 1_001))
+        XCTAssertThrowsError(try MealDraft(dishName: "Блюдо", estimatedWeightGrams: 10_001))
+        XCTAssertThrowsError(try MealDraft(
+            dishName: "Блюдо",
+            components: [MealComponentDraft(name: "Ингредиент", fatGrams: 1_001)]
+        ))
+        XCTAssertThrowsError(try MealDraft(
+            dishName: String(repeating: "а", count: NutritionInputLimits.maximumNameLength + 1)
+        ))
+        XCTAssertThrowsError(try MealDraft(
+            dishName: "Блюдо",
+            components: [MealComponentDraft(
+                name: String(repeating: "а", count: NutritionInputLimits.maximumNameLength + 1)
+            )]
+        ))
+        XCTAssertThrowsError(try MealDraft(
+            dishName: "Блюдо",
+            notes: String(repeating: "а", count: NutritionInputLimits.maximumNotesLength + 1)
+        ))
+    }
 }
 
 final class MealDraftEditorTests: XCTestCase {
+    func testDraftNumbersOpenWithoutRedundantFractionDigits() throws {
+        let draft = try MealDraft(
+            dishName: "Овсянка",
+            estimatedWeightGrams: 250,
+            calories: 520,
+            proteinGrams: 12.5,
+            components: [MealComponentDraft(name: "Овсянка", estimatedGrams: 250, calories: 520)]
+        )
+
+        let editor = MealDraftEditorState(draft: draft)
+
+        XCTAssertEqual(editor.weight, "250")
+        XCTAssertEqual(editor.calories, "520")
+        XCTAssertEqual(editor.protein, "12.5")
+        XCTAssertEqual(editor.components[0].estimatedGrams, "250")
+        XCTAssertEqual(editor.components[0].calories, "520")
+    }
+
     func testTopLevelAndComponentNutritionUseTheSameLocalizedParsing() throws {
         let draft = try MealDraft(
             dishName: "Овсянка",
@@ -466,6 +561,59 @@ final class MealDraftEditorTests: XCTestCase {
         XCTAssertEqual(result.carbsGrams, 72)
     }
 
+    func testNutritionFieldsCanBeEditedIndependently() throws {
+        let draft = try MealDraft(
+            dishName: "Суп",
+            estimatedWeightGrams: 300,
+            calories: 250,
+            proteinGrams: 12,
+            fatGrams: 8,
+            carbsGrams: 24
+        )
+        var editor = MealDraftEditorState(draft: draft)
+        editor.calories = "80"
+        editor.protein = "90"
+        editor.weight = "120"
+
+        let editedDraft = try editor.makeDraft()
+        let savedMeal = try MealEntryFactory.makeTextAIEntry(
+            from: editedDraft,
+            mealType: .lunch,
+            consumedAt: .now,
+            providerName: "Test"
+        )
+
+        XCTAssertEqual(savedMeal.calories, 80)
+        XCTAssertEqual(savedMeal.protein, 90)
+        XCTAssertEqual(savedMeal.estimatedWeight, 120)
+    }
+
+    func testEmptyOptionalNutritionAndZeroCaloriesRemainValidCases() throws {
+        let noCalories = try MealDraft(dishName: "Вода")
+        XCTAssertThrowsError(try MealEntryFactory.makeTextAIEntry(
+            from: noCalories,
+            mealType: .snack,
+            consumedAt: .now,
+            providerName: "Test"
+        )) { error in
+            XCTAssertEqual(error as? MealDraftError, .missingCalories)
+        }
+
+        let zeroCalories = try MealDraft(dishName: "Вода", calories: 0)
+        let savedMeal = try MealEntryFactory.makeTextAIEntry(
+            from: zeroCalories,
+            mealType: .snack,
+            consumedAt: .now,
+            providerName: "Test"
+        )
+
+        XCTAssertEqual(savedMeal.calories, 0)
+        XCTAssertEqual(savedMeal.protein, 0)
+        XCTAssertEqual(savedMeal.fat, 0)
+        XCTAssertEqual(savedMeal.carbs, 0)
+        XCTAssertNil(savedMeal.estimatedWeight)
+    }
+
     func testIncompleteComponentKeepsTopLevelEstimateUntilAllValuesAreKnown() throws {
         let draft = try MealDraft(
             dishName: "Суп",
@@ -485,9 +633,44 @@ final class MealDraftEditorTests: XCTestCase {
         XCTAssertEqual(result.carbsGrams, 24)
     }
 
+    func testEditorReportsTheSpecificLimitForOutOfRangeNutrition() throws {
+        let draft = try MealDraft(
+            dishName: "Суп",
+            calories: 250,
+            components: [MealComponentDraft(name: "Овощи", fatGrams: 8)]
+        )
+        var editor = MealDraftEditorState(draft: draft)
+        editor.calories = "10000"
+
+        XCTAssertThrowsError(try editor.makeDraft()) { error in
+            XCTAssertEqual(
+                error as? MealDraftError,
+                .invalidNutritionValue(field: "калорий", rule: .mealCalories)
+            )
+            XCTAssertEqual(
+                error.localizedDescription,
+                AppLocalization.invalidValue(field: "калорий", rule: .mealCalories)
+            )
+        }
+
+        editor.calories = "250"
+        editor.components[0].fatGrams = "1001"
+
+        XCTAssertThrowsError(try editor.makeDraft()) { error in
+            XCTAssertEqual(
+                error as? MealDraftError,
+                .invalidNutritionValue(field: "жиров компонента", rule: .mealMacroGrams)
+            )
+            XCTAssertEqual(
+                error.localizedDescription,
+                AppLocalization.invalidValue(field: "жиров компонента", rule: .mealMacroGrams)
+            )
+        }
+    }
+
     func testFactoryRejectsDraftMutatedAfterItsInitialValidation() throws {
         var draft = try MealDraft(dishName: "Суп", calories: 250)
-        draft.calories = -1
+        draft.calories = 10_000
 
         XCTAssertThrowsError(try MealEntryFactory.makeTextAIEntry(
             from: draft,
@@ -495,7 +678,14 @@ final class MealDraftEditorTests: XCTestCase {
             consumedAt: .now,
             providerName: "Apple Intelligence"
         )) { error in
-            XCTAssertEqual(error as? MealDraftError, .invalidValue("nutrition"))
+            XCTAssertEqual(
+                error as? MealDraftError,
+                .invalidNutritionValue(field: "калорий", rule: .mealCalories)
+            )
+            XCTAssertEqual(
+                error.localizedDescription,
+                AppLocalization.invalidValue(field: "калорий", rule: .mealCalories)
+            )
         }
     }
 }
@@ -662,6 +852,54 @@ final class KeychainStoreTests: XCTestCase {
         XCTAssertEqual(try store.read(), "round-trip-test")
         try store.delete()
         XCTAssertNil(try store.read())
+    }
+}
+
+@MainActor
+final class MealDeletionTests: XCTestCase {
+    func testDeletingMealRemovesItsSavedPhoto() throws {
+        let container = try ModelContainer(
+            for: Schema([MealEntry.self, FoodComponent.self, DailyGoals.self]),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+        )
+        let rootURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("FoodieLocalMealDeletion-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+        let photoStore = MealPhotoStore(rootURL: rootURL)
+        let relativePath = try photoStore.save(data: Data([0xFF, 0xD8, 0xFF]), mimeType: "image/jpeg")
+        let photoURL = rootURL.appendingPathComponent(relativePath)
+        let meal = MealEntry(
+            name: "Photo meal",
+            mealType: .lunch,
+            calories: 300,
+            source: .photoAI,
+            imageLocalPath: relativePath
+        )
+        let context = container.mainContext
+        context.insert(meal)
+        try context.save()
+
+        let result = try MealEntryDeletion.delete(meal, in: context, photoStore: photoStore)
+
+        XCTAssertEqual(result, .deleted)
+        XCTAssertTrue(try context.fetch(FetchDescriptor<MealEntry>()).isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photoURL.path))
+    }
+
+    func testDeletingMealWithoutPhotoSucceeds() throws {
+        let container = try ModelContainer(
+            for: Schema([MealEntry.self, FoodComponent.self, DailyGoals.self]),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)]
+        )
+        let meal = MealEntry(name: "Manual meal", mealType: .lunch, calories: 300)
+        let context = container.mainContext
+        context.insert(meal)
+        try context.save()
+
+        let result = try MealEntryDeletion.delete(meal, in: context)
+
+        XCTAssertEqual(result, .deleted)
+        XCTAssertTrue(try context.fetch(FetchDescriptor<MealEntry>()).isEmpty)
     }
 }
 

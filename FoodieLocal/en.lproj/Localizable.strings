@@ -107,8 +107,9 @@
 "жиров компонента" = "component fat";
 "углеводов компонента" = "component carbohydrates";
 "веса компонента" = "component weight";
-"Проверьте значение %@: оно должно быть неотрицательным числом." = "Check %@: the value must be finite and non-negative.";
-"Укажите неотрицательное значение калорий." = "Enter a non-negative calorie value.";
+"Проверьте значение %@: оно должно быть неотрицательным и меньше %@." = "Check %@: enter a non-negative number below %@.";
+"Проверьте значение %@: оно должно быть от 0 до %@." = "Check %@: enter a number from 0 through %@.";
+"Проверьте значение %@: оно должно быть конечным, неотрицательным числом в допустимом диапазоне." = "Check %@: enter a finite, non-negative number within the allowed range.";
 "Введите название блюда." = "Enter a meal name.";
 "Не удалось сохранить запись. Попробуйте ещё раз." = "The entry could not be saved. Try again.";
 "1. Фото" = "1. Photo";
@@ -151,6 +152,8 @@
 "Опасная зона" = "Danger zone";
 "Удалить запись" = "Delete entry";
 "Удалить эту запись?" = "Delete this entry?";
+"Не удалось удалить запись. Попробуйте ещё раз." = "The entry could not be deleted. Try again.";
+"Запись удалена, но сохранённую фотографию не удалось удалить." = "The entry was deleted, but its saved photo could not be deleted.";
 "Отмена" = "Cancel";
 "Статус" = "Status";
 "Подключено" = "Connected";
@@ -183,7 +186,10 @@
 "Не удалось сохранить ключ в Keychain." = "Could not save the key to Keychain.";
 "Не удалось удалить ключ из Keychain." = "Could not delete the key from Keychain.";
 "Не удалось сохранить изменения. Попробуйте ещё раз." = "The changes could not be saved. Try again.";
-"Укажите неотрицательное значение (%@)." = "Enter a non-negative value (%@).";
+"Meal name cannot exceed 200 characters." = "Meal name cannot exceed 200 characters.";
+"Maximum 20 components." = "Maximum 20 components.";
+"Component name cannot exceed 200 characters." = "Component name cannot exceed 200 characters.";
+"Notes cannot exceed 2,000 characters." = "Notes cannot exceed 2,000 characters.";
 "Прогресс калорий" = "Calorie progress";
 "%@ / %@ ккал" = "%@ / %@ kcal";
 "%@ из %@ %@" = "%@ of %@ %@";

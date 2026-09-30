@@ -2,10 +2,17 @@ import SwiftData
 import SwiftUI
 
 struct MealDetailView: View {
+    private enum ValidationField: Equatable {
+        case name, weight, calories, protein, fat, carbs, save
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
     let entry: MealEntry
+    private let initialNutrition: NutritionValues
+    private let initialName: String
+    private let initialWeight: Double?
 
     @State private var name: String
     @State private var weight: String
@@ -16,16 +23,23 @@ struct MealDetailView: View {
     @State private var mealType: MealType
     @State private var consumedAt: Date
     @State private var validationMessage: String?
+    @State private var validationField: ValidationField?
+    @AccessibilityFocusState(for: .voiceOver) private var isValidationFocused: Bool
     @State private var isDeleteConfirmationPresented = false
+    @State private var deletionMessage: String?
+    @State private var dismissAfterDeletionMessage = false
 
     init(entry: MealEntry) {
         self.entry = entry
+        initialNutrition = entry.nutritionValues
+        initialName = entry.name
+        initialWeight = entry.estimatedWeight
         _name = State(initialValue: entry.name)
-        _weight = State(initialValue: entry.estimatedWeight.map { String($0) } ?? "")
-        _calories = State(initialValue: String(entry.calories))
-        _protein = State(initialValue: String(entry.protein))
-        _fat = State(initialValue: String(entry.fat))
-        _carbs = State(initialValue: String(entry.carbs))
+        _weight = State(initialValue: entry.estimatedWeight?.foodieEditableNumber ?? "")
+        _calories = State(initialValue: entry.calories.foodieEditableNumber)
+        _protein = State(initialValue: entry.protein.foodieEditableNumber)
+        _fat = State(initialValue: entry.fat.foodieEditableNumber)
+        _carbs = State(initialValue: entry.carbs.foodieEditableNumber)
         _mealType = State(initialValue: entry.mealType)
         _consumedAt = State(initialValue: entry.consumedAt)
     }
@@ -65,20 +79,23 @@ struct MealDetailView: View {
                         nutritionField("Углеводы", text: $carbs, unit: "г")
                     }
 
-                    if let validationMessage {
-                        macOSFormSection("Проверка") {
-                            Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.red)
-                        }
-                    }
-
                     macOSFormSection("Опасная зона") {
-                        Button("Удалить запись", role: .destructive) {
+                        Button(role: .destructive) {
                             isDeleteConfirmationPresented = true
+                        } label: {
+                            Label(AppLocalization.string("Удалить запись"), systemImage: "trash")
+                                .labelStyle(.titleAndIcon)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 42)
+                                .background(
+                                    .red.opacity(0.1),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                )
+                                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 42)
-                        .background(.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -87,8 +104,21 @@ struct MealDetailView: View {
                 .frame(width: 390, alignment: .topLeading)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                MobileMacPrimaryButton(title: "Сохранить") {
-                    save()
+                VStack(spacing: 8) {
+                    if let validationMessage {
+                        Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isStaticText)
+                            .accessibilityFocused($isValidationFocused)
+                            .accessibilityIdentifier("meal-detail.validation")
+                    }
+
+                    MobileMacPrimaryButton(title: "Сохранить") {
+                        save()
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
@@ -128,6 +158,7 @@ struct MealDetailView: View {
                 Section {
                     Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
+                        .accessibilityFocused($isValidationFocused)
                 }
             }
 
@@ -140,6 +171,32 @@ struct MealDetailView: View {
         .navigationTitle("Запись")
         .navigationBarTitleDisplayMode(.inline)
 #endif
+        }
+        .onChange(of: name) { _, value in updateNameValidation(value) }
+        .onChange(of: weight) { _, value in
+            clearValidationIfCorrected(.weight, isValid: isValidNumericEdit(
+                value, rule: .portionWeight, previousValue: initialWeight, allowsBlank: true
+            ))
+        }
+        .onChange(of: calories) { _, value in
+            clearValidationIfCorrected(.calories, isValid: isValidNumericEdit(
+                value, rule: .mealCalories, previousValue: initialNutrition.calories, allowsBlank: false
+            ))
+        }
+        .onChange(of: protein) { _, value in
+            clearValidationIfCorrected(.protein, isValid: isValidNumericEdit(
+                value, rule: .mealMacroGrams, previousValue: initialNutrition.protein, allowsBlank: true
+            ))
+        }
+        .onChange(of: fat) { _, value in
+            clearValidationIfCorrected(.fat, isValid: isValidNumericEdit(
+                value, rule: .mealMacroGrams, previousValue: initialNutrition.fat, allowsBlank: true
+            ))
+        }
+        .onChange(of: carbs) { _, value in
+            clearValidationIfCorrected(.carbs, isValid: isValidNumericEdit(
+                value, rule: .mealMacroGrams, previousValue: initialNutrition.carbs, allowsBlank: true
+            ))
         }
 #if os(iOS)
         .toolbar {
@@ -157,11 +214,22 @@ struct MealDetailView: View {
             titleVisibility: .visible
         ) {
             Button("Удалить", role: .destructive) {
-                modelContext.delete(entry)
-                try? modelContext.save()
-                dismiss()
+                deleteEntry()
             }
             Button("Отмена", role: .cancel) {}
+        }
+        .alert("Удалить запись", isPresented: Binding(
+            get: { deletionMessage != nil },
+            set: { if !$0 { deletionMessage = nil } }
+        )) {
+            Button("Готово", role: .cancel) {
+                let shouldDismiss = dismissAfterDeletionMessage
+                deletionMessage = nil
+                dismissAfterDeletionMessage = false
+                if shouldDismiss { dismiss() }
+            }
+        } message: {
+            Text(deletionMessage ?? "")
         }
     }
 
@@ -228,15 +296,53 @@ struct MealDetailView: View {
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            validationMessage = AppLocalization.string("Введите название блюда.")
+            setValidation(AppLocalization.string("Введите название блюда."), for: .name)
             return
         }
-        guard let caloriesValue = positiveOrZero(calories, field: "калорий"),
-              let proteinValue = optionalMacroValue(protein, field: "белка"),
-              let fatValue = optionalMacroValue(fat, field: "жиров"),
-              let carbsValue = optionalMacroValue(carbs, field: "углеводов"),
-              let weightValue = optionalPositiveOrZero(weight, field: "веса") else {
+        if trimmedName != initialName, trimmedName.count > NutritionInputLimits.maximumNameLength {
+            setValidation(AppLocalization.string("Meal name cannot exceed 200 characters."), for: .name)
             return
+        }
+        guard let caloriesValue = validValue(
+                  from: calories,
+                  field: "калорий",
+                  rule: .mealCalories,
+                  previousValue: initialNutrition.calories,
+                  validationField: .calories
+              ),
+              let proteinValue = optionalMacroValue(
+                  protein,
+                  field: "белка",
+                  previousValue: initialNutrition.protein,
+                  validationField: .protein
+              ),
+              let fatValue = optionalMacroValue(
+                  fat,
+                  field: "жиров",
+                  previousValue: initialNutrition.fat,
+                  validationField: .fat
+              ),
+              let carbsValue = optionalMacroValue(
+                  carbs,
+                  field: "углеводов",
+                  previousValue: initialNutrition.carbs,
+                  validationField: .carbs
+              ),
+              let weightValue = optionalWeightValue(weight) else {
+            return
+        }
+
+        let originalName = entry.name
+        let originalConsumedAt = entry.consumedAt
+        let originalMealType = entry.mealType
+        let originalCalories = entry.calories
+        let originalProtein = entry.protein
+        let originalFat = entry.fat
+        let originalCarbs = entry.carbs
+        let originalWeight = entry.estimatedWeight
+        let component = entry.components.count == 1 ? entry.components.first : nil
+        let originalComponentValues = component.map {
+            ($0.name, $0.estimatedGrams, $0.calories, $0.protein, $0.fat, $0.carbs)
         }
 
         entry.name = trimmedName
@@ -248,7 +354,7 @@ struct MealDetailView: View {
         entry.carbs = carbsValue
         entry.estimatedWeight = weightValue
 
-        if let component = entry.components.first {
+        if let component {
             component.name = trimmedName
             component.estimatedGrams = weightValue ?? 0
             component.calories = caloriesValue
@@ -261,36 +367,128 @@ struct MealDetailView: View {
             try modelContext.save()
             dismiss()
         } catch {
-            validationMessage = AppLocalization.string("Не удалось сохранить изменения. Попробуйте ещё раз.")
+            entry.name = originalName
+            entry.consumedAt = originalConsumedAt
+            entry.mealType = originalMealType
+            entry.calories = originalCalories
+            entry.protein = originalProtein
+            entry.fat = originalFat
+            entry.carbs = originalCarbs
+            entry.estimatedWeight = originalWeight
+            if let component, let originalComponentValues {
+                component.name = originalComponentValues.0
+                component.estimatedGrams = originalComponentValues.1
+                component.calories = originalComponentValues.2
+                component.protein = originalComponentValues.3
+                component.fat = originalComponentValues.4
+                component.carbs = originalComponentValues.5
+            }
+            setValidation(AppLocalization.string("Не удалось сохранить изменения. Попробуйте ещё раз."), for: .save)
         }
     }
 
-    private func positiveOrZero(_ text: String, field: String) -> Double? {
+    private func validValue(
+        from text: String,
+        field: String,
+        rule: NutritionInputField,
+        previousValue: Double? = nil,
+        validationField: ValidationField
+    ) -> Double? {
         guard let value = FoodieNumberParser.double(from: text), value >= 0 else {
-            validationMessage = AppLocalization.invalidValue(field: field)
+            setValidation(AppLocalization.invalidValue(field: field, rule: rule), for: validationField)
+            return nil
+        }
+        guard rule.accepts(value, preserving: previousValue) else {
+            setValidation(AppLocalization.invalidValue(field: field, rule: rule), for: validationField)
             return nil
         }
         return value
     }
 
-    private func optionalMacroValue(_ text: String, field: String) -> Double? {
+    private func optionalMacroValue(
+        _ text: String,
+        field: String,
+        previousValue: Double,
+        validationField: ValidationField
+    ) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return 0 }
-        guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = AppLocalization.invalidValue(field: field)
-            return nil
-        }
-        return value
+        return validValue(
+            from: trimmed,
+            field: field,
+            rule: .mealMacroGrams,
+            previousValue: previousValue,
+            validationField: validationField
+        )
     }
 
-    private func optionalPositiveOrZero(_ text: String, field: String) -> Double?? {
+    private func optionalWeightValue(_ text: String) -> Double?? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .some(nil) }
-        guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else {
-            validationMessage = AppLocalization.invalidValue(field: field)
-            return nil
-        }
+        guard let value = validValue(
+            from: trimmed,
+            field: "веса",
+            rule: .portionWeight,
+            previousValue: initialWeight,
+            validationField: .weight
+        ) else { return nil }
         return .some(value)
+    }
+
+    private func isValidNumericEdit(
+        _ text: String,
+        rule: NutritionInputField,
+        previousValue: Double?,
+        allowsBlank: Bool
+    ) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if allowsBlank, trimmed.isEmpty { return true }
+        guard let value = FoodieNumberParser.double(from: trimmed), value >= 0 else { return false }
+        return rule.accepts(value, preserving: previousValue)
+    }
+
+    private func setValidation(_ message: String, for field: ValidationField) {
+        validationMessage = message
+        validationField = field
+        isValidationFocused = true
+    }
+
+    private func updateNameValidation(_ value: String) {
+        guard validationField == .name else { return }
+
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            validationMessage = AppLocalization.string("Введите название блюда.")
+        } else if trimmed != initialName, trimmed.count > NutritionInputLimits.maximumNameLength {
+            validationMessage = AppLocalization.string("Meal name cannot exceed 200 characters.")
+        } else {
+            clearValidation()
+        }
+    }
+
+    private func clearValidationIfCorrected(_ field: ValidationField, isValid: Bool) {
+        guard validationField == field, isValid else { return }
+        clearValidation()
+    }
+
+    private func clearValidation() {
+        validationMessage = nil
+        validationField = nil
+        isValidationFocused = false
+    }
+
+    private func deleteEntry() {
+        do {
+            switch try MealEntryDeletion.delete(entry, in: modelContext) {
+            case .deleted:
+                dismiss()
+            case .deletedButPhotoCleanupFailed:
+                deletionMessage = AppLocalization.string("Запись удалена, но сохранённую фотографию не удалось удалить.")
+                dismissAfterDeletionMessage = true
+            }
+        } catch {
+            deletionMessage = AppLocalization.string("Не удалось удалить запись. Попробуйте ещё раз.")
+        }
     }
 }
 
