@@ -122,6 +122,8 @@ private struct NutrientMetric: View {
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
+            ProgressView(value: progress)
+                .tint(color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -133,6 +135,10 @@ private struct NutrientMetric: View {
                 unit: unit
             )
         )
+    }
+
+    private var progress: Double {
+        goal > 0 && value.isFinite ? min(value / goal, 1) : 0
     }
 }
 
