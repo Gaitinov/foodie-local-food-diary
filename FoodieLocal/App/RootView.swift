@@ -25,6 +25,7 @@ private enum RootTab: Equatable {
 #endif
 
 struct RootView: View {
+    @StateObject private var dayTransferClipboard = DayMealTransferClipboard()
 #if os(macOS)
     @State private var selectedTab: RootTab = .diary
 #endif
@@ -36,8 +37,10 @@ struct RootView: View {
                 switch selectedTab {
                 case .diary:
                     TodayView()
+                        .environmentObject(dayTransferClipboard)
                 case .history:
                     HistoryView()
+                        .environmentObject(dayTransferClipboard)
                 case .settings:
                     SettingsView()
                 }
@@ -59,11 +62,13 @@ struct RootView: View {
 #else
         TabView {
             TodayView()
+                .environmentObject(dayTransferClipboard)
                 .tabItem {
                     Label("Дневник", systemImage: "book.closed.fill")
                 }
 
             HistoryView()
+                .environmentObject(dayTransferClipboard)
                 .tabItem {
                     Label("История", systemImage: "calendar")
                 }

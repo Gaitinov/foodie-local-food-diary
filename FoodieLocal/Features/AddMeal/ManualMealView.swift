@@ -18,13 +18,14 @@ struct ManualMealView: View {
     @State private var fat = ""
     @State private var carbs = ""
     @State private var mealType: MealType = .lunch
-    @State private var consumedAt = Date.now
+    @State private var consumedAt: Date
     @State private var validationMessage: String?
     @State private var validationField: ValidationField?
     @AccessibilityFocusState(for: .voiceOver) private var isValidationFocused: Bool
     @State private var isSaveConfirmationPresented = false
 
-    init(onSaved: @escaping () -> Void = {}) {
+    init(targetDate: Date = .now, onSaved: @escaping () -> Void = {}) {
+        _consumedAt = State(initialValue: targetDate.foodieSettingTime(of: .now))
         self.onSaved = onSaved
     }
 

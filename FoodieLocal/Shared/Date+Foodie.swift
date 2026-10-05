@@ -9,6 +9,23 @@ extension Date {
         Calendar.autoupdatingCurrent.isDate(self, inSameDayAs: other)
     }
 
+    func foodieAdding(days: Int, calendar: Calendar = .autoupdatingCurrent) -> Date? {
+        calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: self))
+    }
+
+    func foodieSettingTime(of referenceDate: Date, calendar: Calendar = .autoupdatingCurrent) -> Date {
+        let time = calendar.dateComponents([.hour, .minute], from: referenceDate)
+        return calendar.date(
+            bySettingHour: time.hour ?? 0,
+            minute: time.minute ?? 0,
+            second: 0,
+            of: self,
+            matchingPolicy: .nextTime,
+            repeatedTimePolicy: .first,
+            direction: .forward
+        ) ?? calendar.startOfDay(for: self)
+    }
+
     var foodieShortDate: String {
         foodieShortDate(locale: AppLanguage.current.locale)
     }

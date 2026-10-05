@@ -1,6 +1,13 @@
 import SwiftData
 import SwiftUI
 
+private struct MealFavoriteEditorInput: Identifiable {
+    let id = UUID()
+    let name: String
+    let nutrition: NutritionValues
+    let suggestedPortionGrams: Double?
+}
+
 struct MealDetailView: View {
     private enum ValidationField: Equatable {
         case name, weight, calories, protein, fat, carbs, save
@@ -26,6 +33,7 @@ struct MealDetailView: View {
     @State private var validationField: ValidationField?
     @AccessibilityFocusState(for: .voiceOver) private var isValidationFocused: Bool
     @State private var isDeleteConfirmationPresented = false
+    @State private var favoriteEditorInput: MealFavoriteEditorInput?
     @State private var deletionMessage: String?
     @State private var dismissAfterDeletionMessage = false
 
@@ -77,6 +85,10 @@ struct MealDetailView: View {
                         nutritionField("Белки", text: $protein, unit: "г")
                         nutritionField("Жиры", text: $fat, unit: "г")
                         nutritionField("Углеводы", text: $carbs, unit: "г")
+                    }
+
+                    macOSFormSection("Избранное") {
+                        favoriteActionButton
                     }
 
                     macOSFormSection("Опасная зона") {
@@ -154,6 +166,10 @@ struct MealDetailView: View {
                 nutritionField("Углеводы", text: $carbs, unit: "г")
             }
 
+            Section {
+                favoriteActionButton
+            }
+
             if let validationMessage {
                 Section {
                     Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
@@ -170,6 +186,19 @@ struct MealDetailView: View {
         }
         .navigationTitle("Запись")
         .navigationBarTitleDisplayMode(.inline)
+#endif
+        }
+        .sheet(item: $favoriteEditorInput) { input in
+            NavigationStack {
+                MealFavoriteEditorView(
+                    name: input.name,
+                    nutrition: input.nutrition,
+                    suggestedPortionGrams: input.suggestedPortionGrams
+                )
+            }
+            .presentationDragIndicator(.visible)
+#if os(macOS)
+            .frame(width: MobileMacLayout.windowWidth, height: MobileMacLayout.windowHeight)
 #endif
         }
         .onChange(of: name) { _, value in updateNameValidation(value) }
@@ -257,41 +286,63 @@ struct MealDetailView: View {
 #endif
     }
 
-#if os(macOS)
-    @ViewBuilder
-    private func macOSFormSection<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(AppLocalization.string(title))
-                .font(.headline)
-            content()
+    private var favoriteActionButton: some View {
+        Button {
+            presentFavoriteEditor()
+        } label: {
+            Label(
+                AppLocalization.string("Добавить в избранное"),
+                systemImage: "star"
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
-        .frame(width: 358, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(.quaternary, lineWidth: 1)
-        }
+        .accessibilityIdentifier("meal-detail.add-favorite")
     }
 
-    @ViewBuilder
-    private func macOSFormRow<Content: View>(
-        label: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(AppLocalization.string(label))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            content()
-                .frame(maxWidth: .infinity, alignment: .leading)
+    private func presentFavoriteEditor() {
+        guard let caloriesValue = validValue(
+                  from: calories,
+                  field: "калорий",
+                  rule: .mealCalories,
+                  previousValue: initialNutrition.calories,
+                  validationField: .calories
+              ),
+              let proteinValue = optionalMacroValue(
+                  protein,
+                  field: "белка",
+                  previousValue: initialNutrition.protein,
+                  validationField: .protein
+              ),
+              let fatValue = optionalMacroValue(
+                  fat,
+                  field: "жиров",
+                  previousValue: initialNutrition.fat,
+                  validationField: .fat
+              ),
+              let carbsValue = optionalMacroValue(
+                  carbs,
+                  field: "углеводов",
+                  previousValue: initialNutrition.carbs,
+                  validationField: .carbs
+              ),
+              let weightValue = optionalWeightValue(weight) else {
+            return
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+
+        favoriteEditorInput = MealFavoriteEditorInput(
+            name: name,
+            nutrition: NutritionValues(
+                calories: caloriesValue,
+                protein: proteinValue,
+                fat: fatValue,
+                carbs: carbsValue
+            ),
+            suggestedPortionGrams: FavoriteFood.suggestedPortionGrams(
+                estimatedWeight: weightValue,
+                componentWeights: entry.components.map(\.estimatedGrams)
+            )
+        )
     }
-#endif
 
     private func save() {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -491,6 +542,241 @@ struct MealDetailView: View {
         }
     }
 }
+
+private struct MealFavoriteEditorView: View {
+    @AppStorage(FavoriteFoodStore.storageKey) private var favoritesData = Data()
+    @Environment(\.dismiss) private var dismiss
+
+    let nutrition: NutritionValues
+    let suggestedPortionGrams: Double?
+
+    @State private var name: String
+    @State private var portion: String
+    @State private var validationMessage: String?
+    @AccessibilityFocusState(for: .voiceOver) private var isValidationFocused: Bool
+
+    init(name: String, nutrition: NutritionValues, suggestedPortionGrams: Double?) {
+        self.nutrition = nutrition
+        self.suggestedPortionGrams = suggestedPortionGrams
+        _name = State(initialValue: name)
+        _portion = State(
+            initialValue: suggestedPortionGrams?.foodieEditableNumber ?? ""
+        )
+    }
+
+    private var previewFood: FavoriteFood? {
+        guard let portionGrams = FoodieNumberParser.double(from: portion) else { return nil }
+        return try? FavoriteFood.from(name: name, nutrition: nutrition, portionGrams: portionGrams)
+    }
+
+    var body: some View {
+        Group {
+#if os(macOS)
+            VStack(spacing: 0) {
+                MobileMacNavigationBar(
+                    title: "Добавить в избранное",
+                    onBack: { dismiss() }
+                )
+                editorForm
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                MobileMacPrimaryButton(title: "Добавить", action: save)
+                    .padding(16)
+                    .background(.thinMaterial)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationBarBackButtonHidden(true)
+#else
+            editorForm
+                .navigationTitle(AppLocalization.string("Добавить в избранное"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(AppLocalization.string("Отмена")) { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(AppLocalization.string("Добавить"), action: save)
+                            .fontWeight(.semibold)
+                    }
+                }
+#endif
+        }
+        .onChange(of: name) { _, _ in clearValidation() }
+        .onChange(of: portion) { _, _ in clearValidation() }
+    }
+
+    @ViewBuilder
+    private var editorForm: some View {
+#if os(macOS)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                macOSFormSection("Блюдо") {
+                    macOSFormRow(label: "Название продукта") {
+                        TextField("", text: $name)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel(AppLocalization.string("Название продукта"))
+                    }
+                    macOSFormRow(label: "Вес порции, г") {
+                        TextField("", text: $portion)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel(AppLocalization.string("Вес порции, г"))
+                    }
+                    Text(AppLocalization.string("Укажите вес порции, чтобы пересчитать пищевую ценность на 100 г."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if let previewFood {
+                    macOSFormSection("На 100 г") {
+                        macOSNutritionRow(
+                            "Калории",
+                            value: AppLocalization.mealCalories(calories: previewFood.caloriesPer100Grams.foodieWholeNumber)
+                        )
+                        macOSNutritionRow("Белки", value: "\(previewFood.proteinPer100Grams.foodieNumber) г")
+                        macOSNutritionRow("Жиры", value: "\(previewFood.fatPer100Grams.foodieNumber) г")
+                        macOSNutritionRow("Углеводы", value: "\(previewFood.carbsPer100Grams.foodieNumber) г")
+                    }
+                }
+
+                if let validationMessage {
+                    macOSFormSection("Избранное") {
+                        validationNotice(validationMessage)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 24)
+            .frame(width: 390, alignment: .topLeading)
+        }
+#else
+        Form {
+            Section(AppLocalization.string("Блюдо")) {
+                TextField(AppLocalization.string("Название продукта"), text: $name)
+                    .textInputAutocapitalization(.sentences)
+                TextField(AppLocalization.string("Вес порции, г"), text: $portion)
+                    .keyboardType(.decimalPad)
+                Text(AppLocalization.string("Укажите вес порции, чтобы пересчитать пищевую ценность на 100 г."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let previewFood {
+                Section(AppLocalization.string("На 100 г")) {
+                    LabeledContent(
+                        AppLocalization.string("Калории"),
+                        value: AppLocalization.mealCalories(calories: previewFood.caloriesPer100Grams.foodieWholeNumber)
+                    )
+                    nutritionRow("Белки", value: previewFood.proteinPer100Grams)
+                    nutritionRow("Жиры", value: previewFood.fatPer100Grams)
+                    nutritionRow("Углеводы", value: previewFood.carbsPer100Grams)
+                }
+            }
+
+            if let validationMessage {
+                Section {
+                    validationNotice(validationMessage)
+                }
+            }
+        }
+#endif
+    }
+
+    private func validationNotice(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle.fill")
+            .foregroundStyle(.red)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityFocused($isValidationFocused)
+            .accessibilityIdentifier("meal-favorite.validation")
+    }
+
+    private func nutritionRow(_ title: String, value: Double) -> some View {
+        LabeledContent(AppLocalization.string(title), value: "\(value.foodieNumber) г")
+    }
+
+#if os(macOS)
+    private func macOSNutritionRow(_ title: String, value: String) -> some View {
+        HStack {
+            Text(AppLocalization.string(title))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 16)
+            Text(value)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+#endif
+
+    private func save() {
+        guard let portionGrams = FoodieNumberParser.double(from: portion) else {
+            showValidation(FavoriteFoodValidationError.invalidPortion.localizedDescription)
+            return
+        }
+
+        do {
+            let food = try FavoriteFood.from(name: name, nutrition: nutrition, portionGrams: portionGrams)
+            let favorites = FavoriteFoodStore.decode(favoritesData)
+            guard !favorites.contains(where: { $0.hasSameFoodProfile(as: food) }) else {
+                showValidation(AppLocalization.string("Этот продукт уже есть в избранном."))
+                return
+            }
+
+            favoritesData = try FavoriteFoodStore.encode([food] + favorites)
+            dismiss()
+        } catch let error as FavoriteFoodValidationError {
+            showValidation(error.localizedDescription)
+        } catch {
+            showValidation(AppLocalization.string("Не удалось сохранить избранный продукт. Попробуйте ещё раз."))
+        }
+    }
+
+    private func showValidation(_ message: String) {
+        validationMessage = message
+        isValidationFocused = true
+    }
+
+    private func clearValidation() {
+        validationMessage = nil
+        isValidationFocused = false
+    }
+}
+
+#if os(macOS)
+@ViewBuilder
+func macOSFormSection<Content: View>(
+    _ title: String,
+    @ViewBuilder content: () -> Content
+) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+        Text(AppLocalization.string(title))
+            .font(.headline)
+        content()
+    }
+    .padding(16)
+    .frame(width: 358, alignment: .leading)
+    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .overlay {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .stroke(.quaternary, lineWidth: 1)
+    }
+}
+
+@ViewBuilder
+func macOSFormRow<Content: View>(
+    label: String,
+    @ViewBuilder content: () -> Content
+) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+        Text(AppLocalization.string(label))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+}
+#endif
 
 #Preview {
     NavigationStack {

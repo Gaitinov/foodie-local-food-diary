@@ -3,6 +3,12 @@ import SwiftUI
 struct AddMealSheet: View {
     @Environment(\.dismiss) private var dismiss
 
+    let targetDate: Date
+
+    init(targetDate: Date = .now) {
+        self.targetDate = targetDate
+    }
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 20) {
@@ -20,7 +26,21 @@ struct AddMealSheet: View {
 
                 VStack(spacing: 12) {
                     NavigationLink {
-                        PhotoMealView {
+                        FavoriteFoodsView(targetDate: targetDate) {
+                            dismiss()
+                        }
+                    } label: {
+                        AddMealOptionLabel(
+                            title: "Избранные продукты",
+                            subtitle: "Быстро добавить продукт с привычной порцией",
+                            systemImage: "star.fill"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("add-meal.favorites")
+
+                    NavigationLink {
+                        PhotoMealView(targetDate: targetDate) {
                             dismiss()
                         }
                     } label: {
@@ -34,7 +54,7 @@ struct AddMealSheet: View {
                     .accessibilityIdentifier("add-meal.photo")
 
                     NavigationLink {
-                        TextMealView {
+                        TextMealView(targetDate: targetDate) {
                             dismiss()
                         }
                     } label: {
@@ -48,7 +68,7 @@ struct AddMealSheet: View {
                     .accessibilityIdentifier("add-meal.description")
 
                     NavigationLink {
-                        ManualMealView {
+                        ManualMealView(targetDate: targetDate) {
                             dismiss()
                         }
                     } label: {

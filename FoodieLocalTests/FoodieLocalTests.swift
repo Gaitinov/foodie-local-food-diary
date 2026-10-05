@@ -120,6 +120,36 @@ final class DateGroupingTests: XCTestCase {
         XCTAssertFalse(morning.foodieIsSameDay(as: nextDay))
     }
 
+    func testAddingDaysUsesCalendarArithmeticAcrossDaylightSaving() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let selectedDate = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8)))
+
+        let previousDate = try XCTUnwrap(selectedDate.foodieAdding(days: -1, calendar: calendar))
+        let nextDate = try XCTUnwrap(selectedDate.foodieAdding(days: 1, calendar: calendar))
+
+        XCTAssertEqual(calendar.component(.day, from: previousDate), 7)
+        XCTAssertEqual(calendar.component(.day, from: nextDate), 9)
+        XCTAssertEqual(nextDate.timeIntervalSince(selectedDate), 23 * 60 * 60, accuracy: 1)
+    }
+
+    func testSettingTimeOnTargetDayPreservesCurrentLocalHourAndMinute() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let targetDate = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 2)))
+        let referenceDate = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 1, hour: 13, minute: 47, second: 35)))
+
+        let result = targetDate.foodieSettingTime(of: referenceDate, calendar: calendar)
+        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: result)
+
+        XCTAssertEqual(components.year, 2026)
+        XCTAssertEqual(components.month, 10)
+        XCTAssertEqual(components.day, 2)
+        XCTAssertEqual(components.hour, 13)
+        XCTAssertEqual(components.minute, 47)
+        XCTAssertEqual(components.second, 0)
+    }
+
     func testShortDateUsesRequestedLocale() {
         let calendar = Calendar(identifier: .gregorian)
         guard let date = calendar.date(from: DateComponents(year: 2026, month: 9, day: 16)) else {

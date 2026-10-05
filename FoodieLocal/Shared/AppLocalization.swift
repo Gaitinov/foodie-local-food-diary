@@ -105,6 +105,53 @@ enum AppLocalization {
         )
     }
 
+    static func favoriteFoodRow(calories: String, portion: String) -> String {
+        format("%@ ккал на 100 г · порция %@ г", calories, portion)
+    }
+
+    static func dayTransferStatus(count: Int, date: String) -> String {
+        format("Скопировано: %@ · %@", dayEntryCount(count), date)
+    }
+
+    static func dayTransferPastePrompt(count: Int, date: String) -> String {
+        format("Добавить %@ за %@? Существующие записи сохранятся.", dayEntryCount(count), date)
+    }
+
+    static func dayCopied(count: Int) -> String {
+        format("Скопировано: %@.", dayEntryCount(count))
+    }
+
+    static func dayPasted(count: Int) -> String {
+        format("Добавлено в дневник: %@.", dayEntryCount(count))
+    }
+
+    static func dayEntryNounKey(for count: Int, language: AppLanguage) -> String {
+        switch language {
+        case .english:
+            return count == 1 ? "запись" : "записей"
+        case .russian:
+            let lastTwoDigits = count % 100
+            let lastDigit = count % 10
+            if (11...14).contains(lastTwoDigits) {
+                return "записей"
+            } else {
+                switch lastDigit {
+                case 1: return "запись"
+                case 2...4: return "записи"
+                default: return "записей"
+                }
+            }
+        }
+    }
+
+    private static func dayEntryCount(_ count: Int) -> String {
+        format("%@ %@", count.foodieWholeNumber, string(dayEntryNounKey(for: count, language: .current)))
+    }
+
+    static func calendarCalories(value: String) -> String {
+        format("%@ ккал", value)
+    }
+
     static func localizedField(_ field: String) -> String {
         switch field {
         case "Калории":

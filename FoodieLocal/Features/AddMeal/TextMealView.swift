@@ -13,7 +13,7 @@ struct TextMealView: View {
     @StateObject private var analysis = PhotoAnalysisState()
     @State private var description = ""
     @State private var mealType: MealType = .lunch
-    @State private var consumedAt = Date.now
+    @State private var consumedAt: Date
     @State private var isRestartPresented = false
     @State private var didSave = false
     @State private var errorMessage: String?
@@ -21,7 +21,8 @@ struct TextMealView: View {
     @State private var isSaveConfirmationPresented = false
     @State private var isPrivacyConfirmationPresented = false
 
-    init(onSaved: @escaping () -> Void = {}) {
+    init(targetDate: Date = .now, onSaved: @escaping () -> Void = {}) {
+        _consumedAt = State(initialValue: targetDate.foodieSettingTime(of: .now))
         self.onSaved = onSaved
     }
 

@@ -14,6 +14,13 @@
 		A10000000000000000000027 /* TextMealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000027 /* TextMealView.swift */; };
 		A10000000000000000000028 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000028 /* AppSettings.swift */; };
 		A10000000000000000000029 /* MealDraftEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000029 /* MealDraftEditorView.swift */; };
+		A10000000000000000000030 /* FavoriteFood.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000030 /* FavoriteFood.swift */; };
+		A10000000000000000000031 /* FavoriteFoodsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000031 /* FavoriteFoodsView.swift */; };
+		A10000000000000000000032 /* DayMealTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000032 /* DayMealTransfer.swift */; };
+		A10000000000000000000033 /* HistoryCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000033 /* HistoryCalendarView.swift */; };
+		A10000000000000000000034 /* DayTransferControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000034 /* DayTransferControls.swift */; };
+		A10000000000000000000035 /* HistoryCalendarModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000035 /* HistoryCalendarModel.swift */; };
+		B10000000000000000000004 /* HistoryFeatureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000004 /* HistoryFeatureTests.swift */; };
 		B10000000000000000000002 /* AppleIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* AppleIntelligenceTests.swift */; };
 		B10000000000000000000003 /* TestPhotos in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* TestPhotos */; };
 		A10000000000000000000001 /* FoodieLocalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* FoodieLocalApp.swift */; };
@@ -91,6 +98,13 @@
 		A20000000000000000000027 /* TextMealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextMealView.swift; sourceTree = "<group>"; };
 		A20000000000000000000028 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		A20000000000000000000029 /* MealDraftEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealDraftEditorView.swift; sourceTree = "<group>"; };
+		A20000000000000000000030 /* FavoriteFood.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteFood.swift; sourceTree = "<group>"; };
+		A20000000000000000000031 /* FavoriteFoodsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteFoodsView.swift; sourceTree = "<group>"; };
+		A20000000000000000000032 /* DayMealTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMealTransfer.swift; sourceTree = "<group>"; };
+		A20000000000000000000033 /* HistoryCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCalendarView.swift; sourceTree = "<group>"; };
+		A20000000000000000000034 /* DayTransferControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTransferControls.swift; sourceTree = "<group>"; };
+		A20000000000000000000035 /* HistoryCalendarModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCalendarModel.swift; sourceTree = "<group>"; };
+		B20000000000000000000004 /* HistoryFeatureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryFeatureTests.swift; sourceTree = "<group>"; };
 		A2000000000000000000001D /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocalization.swift; sourceTree = "<group>"; };
 		A20000000000000000000021 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		A20000000000000000000022 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -158,6 +172,7 @@
 				A20000000000000000000005 /* FoodComponent.swift */,
 				A20000000000000000000006 /* MealEntry.swift */,
 				A20000000000000000000007 /* DailyGoals.swift */,
+				A20000000000000000000030 /* FavoriteFood.swift */,
 			);
 			path = Models;
 			 sourceTree = "<group>";
@@ -218,6 +233,7 @@
 			isa = PBXGroup;
 			children = (
 				A2000000000000000000000E /* AddMealSheet.swift */,
+				A20000000000000000000031 /* FavoriteFoodsView.swift */,
 				A2000000000000000000000F /* ManualMealView.swift */,
 				A2000000000000000000001C /* PhotoMealView.swift */,
 				A20000000000000000000027 /* TextMealView.swift */,
@@ -239,6 +255,10 @@
 			isa = PBXGroup;
 			children = (
 				A20000000000000000000011 /* HistoryView.swift */,
+				A20000000000000000000032 /* DayMealTransfer.swift */,
+				A20000000000000000000033 /* HistoryCalendarView.swift */,
+				A20000000000000000000034 /* DayTransferControls.swift */,
+				A20000000000000000000035 /* HistoryCalendarModel.swift */,
 			);
 			path = History;
 			sourceTree = "<group>";
@@ -255,6 +275,7 @@
 			isa = PBXGroup;
 			children = (
 				B20000000000000000000001 /* FoodieLocalTests.swift */,
+				B20000000000000000000004 /* HistoryFeatureTests.swift */,
 				B20000000000000000000002 /* AppleIntelligenceTests.swift */,
 				B20000000000000000000003 /* TestPhotos */,
 			);
@@ -412,6 +433,12 @@
 				A1000000000000000000001C /* PhotoMealView.swift in Sources */,
 				A10000000000000000000027 /* TextMealView.swift in Sources */,
 				A10000000000000000000029 /* MealDraftEditorView.swift in Sources */,
+				A10000000000000000000030 /* FavoriteFood.swift in Sources */,
+				A10000000000000000000031 /* FavoriteFoodsView.swift in Sources */,
+				A10000000000000000000032 /* DayMealTransfer.swift in Sources */,
+				A10000000000000000000033 /* HistoryCalendarView.swift in Sources */,
+				A10000000000000000000034 /* DayTransferControls.swift in Sources */,
+				A10000000000000000000035 /* HistoryCalendarModel.swift in Sources */,
 				A10000000000000000000028 /* AppSettings.swift in Sources */,
 				A10000000000000000000010 /* MealDetailView.swift in Sources */,
 				A10000000000000000000011 /* HistoryView.swift in Sources */,
@@ -425,6 +452,7 @@
 			files = (
 				B10000000000000000000002 /* AppleIntelligenceTests.swift in Sources */,
 				B10000000000000000000001 /* FoodieLocalTests.swift in Sources */,
+				B10000000000000000000004 /* HistoryFeatureTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

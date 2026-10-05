@@ -273,7 +273,7 @@ struct MobileMacPrimaryButton: View {
         Button(action: action) {
             Text(AppLocalization.string(title))
                 .font(.headline)
-                .foregroundStyle(.white)
+                .foregroundStyle(.black)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
                 .background(.orange, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

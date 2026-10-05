@@ -8,11 +8,23 @@ struct TodayView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \MealEntry.consumedAt, order: .reverse) private var entries: [MealEntry]
     @Query private var goals: [DailyGoals]
+    @State private var selectedDate = Date.now.foodieStartOfDay
     @State private var isAddMealPresented = false
     @State private var deletionMessage: String?
 
-    private var todayEntries: [MealEntry] {
-        entries.filter { $0.consumedAt.foodieIsSameDay(as: .now) }
+    private var selectedDayEntries: [MealEntry] {
+        entries.filter { $0.consumedAt.foodieIsSameDay(as: selectedDate) }
+    }
+
+    private var isShowingToday: Bool {
+        selectedDate.foodieIsSameDay(as: .now)
+    }
+
+    private var selectedDayTitle: String {
+        guard !isShowingToday else { return AppLocalization.string("Сегодня") }
+        return selectedDate
+            .formatted(.dateTime.weekday(.wide).locale(AppLanguage.current.locale))
+            .capitalized(with: AppLanguage.current.locale)
     }
 
     private var dailyGoals: NutritionValues {
@@ -59,7 +71,7 @@ struct TodayView: View {
                 .padding(.bottom, 18)
             }
             .sheet(isPresented: $isAddMealPresented) {
-                AddMealSheet()
+                AddMealSheet(targetDate: selectedDate)
             }
         }
         .alert("Удалить запись", isPresented: Binding(
@@ -76,40 +88,106 @@ struct TodayView: View {
 
     @ViewBuilder
     private var diaryContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Сегодня")
-                        .font(.largeTitle.bold())
-                    Text(Date.now.foodieShortDate)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+        VStack(spacing: 0) {
+            dayNavigator
 
-                NutritionSummaryView(
-                    total: NutritionCalculator.total(for: todayEntries),
-                    goals: dailyGoals
-                )
-
-                VStack(alignment: .leading, spacing: 20) {
-                    ForEach(MealType.allCases.sorted { $0.sortOrder < $1.sortOrder }) { mealType in
-                        MealSection(
-                            mealType: mealType,
-                            entries: todayEntries.filter { $0.mealType == mealType },
-                            onDelete: delete
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        NutritionSummaryView(
+                            title: isShowingToday ? "Сегодня" : "Итого за день",
+                            total: NutritionCalculator.total(for: selectedDayEntries),
+                            goals: dailyGoals
                         )
+
+                        DayTransferControls(entries: selectedDayEntries, selectedDate: selectedDate)
+
+                        VStack(alignment: .leading, spacing: 20) {
+                            ForEach(MealType.allCases.sorted { $0.sortOrder < $1.sortOrder }) { mealType in
+                                MealSection(
+                                    mealType: mealType,
+                                    entries: selectedDayEntries.filter { $0.mealType == mealType },
+                                    onDelete: delete
+                                )
+                            }
+                        }
                     }
+                    .id(selectedDate.foodieStartOfDay)
+                    .padding(.horizontal)
+                    .padding(.top, 12)
+                    .padding(.bottom, 100)
+                }
+                .onChange(of: selectedDate) { _, newDate in
+                    scrollProxy.scrollTo(newDate.foodieStartOfDay, anchor: .top)
                 }
             }
-            .padding(.horizontal)
-            .padding(.top, 12)
-            .padding(.bottom, 100)
         }
 #if os(iOS)
         .background(Color(uiColor: .systemGroupedBackground))
 #else
         .background(Color(nsColor: .windowBackgroundColor))
 #endif
+    }
+
+    private var dayNavigator: some View {
+        HStack(spacing: 8) {
+            Button {
+                moveSelectedDate(by: -1)
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(AppLocalization.string("Предыдущий день"))
+            .accessibilityIdentifier("diary.previous-day")
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(selectedDayTitle)
+                    .font(.largeTitle.bold())
+                Text(selectedDate.foodieShortDate)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(AppLocalization.string("Используйте кнопки перехода по дням, чтобы сменить дату."))
+
+            Button {
+                moveSelectedDate(by: 1)
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(AppLocalization.string("Следующий день"))
+            .accessibilityIdentifier("diary.next-day")
+        }
+        .padding(.horizontal)
+        .padding(.top, 12)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 44)
+                .onEnded { value in
+                    let horizontal = value.translation.width
+                    let vertical = value.translation.height
+                    guard abs(horizontal) >= 48, abs(horizontal) > abs(vertical) * 1.5 else { return }
+                    moveSelectedDate(by: horizontal < 0 ? 1 : -1)
+                }
+        )
+        .accessibilityIdentifier("diary.day-navigation")
+    }
+
+    private func moveSelectedDate(by days: Int) {
+        guard let newDate = selectedDate.foodieAdding(days: days) else { return }
+        selectedDate = newDate
     }
 
     private func delete(_ meal: MealEntry) {
@@ -166,4 +244,5 @@ private struct MealSection: View {
 #Preview {
     TodayView()
         .modelContainer(PreviewData.container)
+        .environmentObject(DayMealTransferClipboard())
 }

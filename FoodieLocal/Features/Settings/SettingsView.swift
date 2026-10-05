@@ -246,10 +246,18 @@ struct SettingsView: View {
                 .buttonStyle(.borderedProminent)
 
                 if hasGeminiAPIKey {
-                    Button("Удалить", role: .destructive) {
+                    Button(role: .destructive) {
                         deleteGeminiAPIKey()
+                    } label: {
+                        Label {
+                            Text("Удалить")
+                                .foregroundStyle(.primary)
+                        } icon: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(.red)
+                        }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
                 }
             }
 

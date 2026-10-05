@@ -33,16 +33,18 @@ struct PhotoMealView: View {
     @State private var isSaveConfirmationPresented = false
     @State private var isPrivacyConfirmationPresented = false
     @State private var mealType: MealType = .lunch
-    @State private var consumedAt = Date.now
+    @State private var consumedAt: Date
 #if os(macOS)
     @State private var isFileImporterPresented = false
 #endif
 
     init(
         provider: (any AIProvider)? = nil,
+        targetDate: Date = .now,
         onSaved: @escaping () -> Void = {}
     ) {
         self.provider = provider
+        _consumedAt = State(initialValue: targetDate.foodieSettingTime(of: .now))
         self.onSaved = onSaved
     }
 

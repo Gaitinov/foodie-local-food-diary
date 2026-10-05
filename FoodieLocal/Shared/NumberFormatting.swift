@@ -14,3 +14,9 @@ extension Double {
         formatted(.number.precision(.fractionLength(0)).locale(AppLanguage.current.locale))
     }
 }
+
+extension Int {
+    var foodieWholeNumber: String {
+        formatted(.number.precision(.fractionLength(0)).locale(AppLanguage.current.locale))
+    }
+}

@@ -38,13 +38,11 @@ struct HistoryView: View {
     private var macHistoryContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("День")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    MobileMacDayField(date: $selectedDate)
-                }
-                .padding(16)
+                HistoryCalendarView(
+                    selectedDate: $selectedDate,
+                    entries: entries,
+                    calorieGoal: dailyGoals.calories
+                )
                 .frame(width: 358, alignment: .leading)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
@@ -56,6 +54,8 @@ struct HistoryView: View {
                     total: NutritionCalculator.total(for: selectedEntries),
                     goals: dailyGoals
                 )
+
+                DayTransferControls(entries: selectedEntries, selectedDate: selectedDate)
 
                 if selectedEntries.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
@@ -116,11 +116,14 @@ struct HistoryView: View {
     private var historyContent: some View {
         List {
             Section {
-                DatePicker("День", selection: $selectedDate, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .accessibilityLabel("Выбрать день истории")
+                HistoryCalendarView(
+                    selectedDate: $selectedDate,
+                    entries: entries,
+                    calorieGoal: dailyGoals.calories
+                )
+                .accessibilityLabel(AppLocalization.string("Календарь калорий"))
             }
-            .listRowInsets(EdgeInsets())
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             .listRowBackground(Color.clear)
 
             Section {
@@ -131,6 +134,10 @@ struct HistoryView: View {
                 )
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                 .listRowBackground(Color.clear)
+
+                DayTransferControls(entries: selectedEntries, selectedDate: selectedDate)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
             } header: {
                 Text(selectedDate.foodieShortDate)
             }
@@ -216,4 +223,5 @@ private struct SevenDayAverages: View {
 #Preview {
     HistoryView()
         .modelContainer(PreviewData.container)
+        .environmentObject(DayMealTransferClipboard())
 }
