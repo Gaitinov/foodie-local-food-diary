@@ -27,6 +27,8 @@ struct PhotoMealView: View {
     @State private var photoLoadTask: Task<Void, Never>?
     @State private var isLoadingPhoto = false
     @State private var isRestartPresented = false
+    @State private var pendingReplacement: (data: Data, mimeType: String)?
+    @State private var isPhotoReplacementPresented = false
     @State private var didSave = false
     @State private var errorMessage: String?
     @State private var isErrorPresented = false
@@ -138,6 +140,22 @@ struct PhotoMealView: View {
         ) {
             Button(AppLocalization.string("Discard draft"), role: .destructive) { analysis.resetDraft() }
             Button(AppLocalization.string("Отмена"), role: .cancel) {}
+        }
+        .confirmationDialog(
+            AppLocalization.string("Заменить фото и удалить черновик?"),
+            isPresented: $isPhotoReplacementPresented,
+            titleVisibility: .visible
+        ) {
+            Button(AppLocalization.string("Заменить фото"), role: .destructive) {
+                guard let replacement = pendingReplacement else { return }
+                applyLoadedPhoto(data: replacement.data, mimeType: replacement.mimeType)
+                pendingReplacement = nil
+            }
+            Button(AppLocalization.string("Отмена"), role: .cancel) {
+                pendingReplacement = nil
+            }
+        } message: {
+            Text(AppLocalization.string("Несохранённые изменения черновика будут потеряны."))
         }
         .alert(AppLocalization.string("Не удалось выполнить действие"), isPresented: $isErrorPresented) {
             Button(AppLocalization.string("Понятно"), role: .cancel) {}
@@ -319,14 +337,19 @@ struct PhotoMealView: View {
         analysis.cancel()
         isLoadingPhoto = true
         photoLoadTask = Task { @MainActor in
-            defer { if !Task.isCancelled { isLoadingPhoto = false } }
+            defer {
+                if !Task.isCancelled {
+                    isLoadingPhoto = false
+                    selectedItem = nil
+                }
+            }
             do {
                 guard let data = try await item.loadTransferable(type: Data.self),
                       let mimeType = MealImageData.mimeType(for: data) else {
                     throw AIProviderError.invalidImage
                 }
                 try Task.checkCancellation()
-                applyLoadedPhoto(data: data, mimeType: mimeType)
+                handleLoadedPhoto(data: data, mimeType: mimeType)
             } catch {
                 if !Task.isCancelled { present(error) }
             }
@@ -371,13 +394,22 @@ struct PhotoMealView: View {
                     throw AIProviderError.invalidImage
                 }
 
-                applyLoadedPhoto(data: data, mimeType: mimeType)
+                handleLoadedPhoto(data: data, mimeType: mimeType)
             } catch {
                 if !Task.isCancelled { present(error) }
             }
         }
     }
 #endif
+
+    private func handleLoadedPhoto(data: Data, mimeType: String) {
+        if isDraftReady {
+            pendingReplacement = (data, mimeType)
+            isPhotoReplacementPresented = true
+        } else {
+            applyLoadedPhoto(data: data, mimeType: mimeType)
+        }
+    }
 
     private func applyLoadedPhoto(data: Data, mimeType: String) {
         selectedImageData = data
@@ -454,7 +486,7 @@ struct PhotoMealView: View {
     }
 }
 
-private struct MealPhotoPreview: View {
+struct MealPhotoPreview: View {
     let data: Data
 
     var body: some View {

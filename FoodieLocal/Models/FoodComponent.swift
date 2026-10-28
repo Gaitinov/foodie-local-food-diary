@@ -39,4 +39,10 @@ final class FoodComponent {
             carbs: carbs
         )
     }
+
+    func isMirror(of meal: MealEntry) -> Bool {
+        name == meal.name
+            && estimatedGrams == (meal.estimatedWeight ?? 0)
+            && nutritionValues == meal.nutritionValues
+    }
 }

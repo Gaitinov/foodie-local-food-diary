@@ -9,6 +9,10 @@ extension Date {
         Calendar.autoupdatingCurrent.isDate(self, inSameDayAs: other)
     }
 
+    func foodieFollowingToday(previousToday: Date, now: Date, calendar: Calendar = .autoupdatingCurrent) -> Date {
+        calendar.isDate(self, inSameDayAs: previousToday) ? calendar.startOfDay(for: now) : self
+    }
+
     func foodieAdding(days: Int, calendar: Calendar = .autoupdatingCurrent) -> Date? {
         calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: self))
     }

@@ -253,14 +253,35 @@ private struct FavoriteFoodEditorView: View {
             editorForm
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MobileMacPrimaryButton(title: "Сохранить", action: save)
-                .padding(16)
-                .background(.thinMaterial)
+            VStack(spacing: 8) {
+                if let validationMessage {
+                    FavoriteFoodValidationNotice(message: validationMessage)
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityFocused($isValidationFocused)
+                        .accessibilityIdentifier("favorite-food.validation")
+                }
+                MobileMacPrimaryButton(title: "Сохранить", action: save)
+            }
+            .padding(16)
+            .background(.thinMaterial)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationBarBackButtonHidden(true)
 #else
         editorForm
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let validationMessage {
+                    FavoriteFoodValidationNotice(message: validationMessage)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityFocused($isValidationFocused)
+                        .accessibilityIdentifier("favorite-food.validation")
+                        .padding()
+                        .background(.thinMaterial)
+                }
+            }
             .navigationTitle(AppLocalization.string(food == nil ? "Новый продукт" : "Изменить продукт"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -298,15 +319,6 @@ private struct FavoriteFoodEditorView: View {
                 macOSFormSection("Быстрая порция") {
                     numericField("Порция по умолчанию, г", text: $portion)
                 }
-
-                if let validationMessage {
-                    macOSFormSection("Избранное") {
-                        FavoriteFoodValidationNotice(message: validationMessage)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityFocused($isValidationFocused)
-                            .accessibilityIdentifier("favorite-food.validation")
-                    }
-                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
@@ -338,17 +350,6 @@ private struct FavoriteFoodEditorView: View {
 
             Section(AppLocalization.string("Быстрая порция")) {
                 numericField("Порция по умолчанию, г", text: $portion)
-            }
-
-            if let validationMessage {
-                Section {
-                    FavoriteFoodValidationNotice(message: validationMessage)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lineLimit(nil)
-                        .accessibilityFocused($isValidationFocused)
-                        .accessibilityIdentifier("favorite-food.validation")
-                }
             }
         }
     }

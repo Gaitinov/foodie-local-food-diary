@@ -120,6 +120,7 @@
 "Не удалось сохранить запись. Проверьте данные и попробуйте ещё раз." = "Could not save the entry. Check the values and try again.";
 "Пока пусто" = "Nothing yet";
 "Удалить" = "Delete";
+"Удалить %@" = "Delete %@";
 "Новая запись" = "New entry";
 "Фото" = "Photo";
 "Распознать блюдо и проверить результат" = "Recognize the meal and review the result";
@@ -174,6 +175,7 @@
 "Не удалось сохранить запись. Попробуйте ещё раз." = "The entry could not be saved. Try again.";
 "1. Фото" = "1. Photo";
 "2. Распознавание" = "2. Analysis";
+"2. Проверьте и исправьте" = "2. Review and edit";
 "3. Проверьте и исправьте" = "3. Review and edit";
 "Gemini сформирует черновик. Запись не сохранится, пока вы не проверите и не подтвердите результат." = "Gemini will create a draft. The entry will not be saved until you review and confirm the result.";
 "Анализируем…" = "Analyzing…";
@@ -190,6 +192,8 @@
 "Выберите снимок из медиатеки или файл на Mac." = "Choose a photo from the library or a file on Mac.";
 "Выбрать фото" = "Choose photo";
 "Заменить фото" = "Replace photo";
+"Заменить фото и удалить черновик?" = "Replace the photo and discard the draft?";
+"Несохранённые изменения черновика будут потеряны." = "Unsaved changes to the draft will be lost.";
 "Выбрать фото блюда" = "Choose meal photo";
 "Заменить фото блюда" = "Replace meal photo";
 "Выбрать файл на Mac" = "Choose a file on Mac";
@@ -209,6 +213,14 @@
 "Последние 7 дней" = "Last 7 days";
 "Средние значения за день" = "Daily averages";
 "Запись" = "Entry";
+"Запись изменилась в другой вкладке" = "The entry changed in another tab";
+"Сохранить мои изменения" = "Save my changes";
+"Одни и те же поля изменены в двух местах. Сохранение заменит другую версию этих полей." = "The same fields were edited in two places. Saving will replace the other version of those fields.";
+"Подробности записи" = "Entry details";
+"Фотография блюда" = "Meal photo";
+"Сохранённая фотография недоступна." = "The saved photo is unavailable.";
+"Вес: %@ г" = "Weight: %@ g";
+"0 %@ или не указано" = "0 %@ or unspecified";
 "Опасная зона" = "Danger zone";
 "Удалить запись" = "Delete entry";
 "Удалить эту запись?" = "Delete this entry?";

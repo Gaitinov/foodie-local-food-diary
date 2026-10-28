@@ -139,6 +139,7 @@ struct TextMealView: View {
                 ZStack(alignment: .topLeading) {
                     TextEditor(text: $description)
                         .frame(minHeight: 170)
+                        .disabled(isAnalyzing)
                         .padding(8)
                         .background(fieldBackground)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -201,7 +202,7 @@ struct TextMealView: View {
     }
 
     private var draftSection: some View {
-        formSection("3. Проверьте и исправьте") {
+        formSection("2. Проверьте и исправьте") {
             MealDraftEditorView(
                 form: $analysis.form,
                 mealType: $mealType,

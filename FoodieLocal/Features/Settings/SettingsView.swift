@@ -6,6 +6,12 @@ struct SettingsView: View {
         case calories, protein, fat, carbs, save
     }
 
+    let isVisible: Bool
+
+    init(isVisible: Bool = true) {
+        self.isVisible = isVisible
+    }
+
     @Environment(\.modelContext) private var modelContext
     @Query private var goals: [DailyGoals]
 
@@ -16,6 +22,7 @@ struct SettingsView: View {
     @State private var protein = "140"
     @State private var fat = "70"
     @State private var carbs = "250"
+    @State private var loadedGoals: NutritionValues?
     @State private var geminiAPIKey = ""
     @State private var hasGeminiAPIKey = false
     @State private var geminiKeyMessage: String?
@@ -194,8 +201,17 @@ struct SettingsView: View {
         }
 #endif
         .onAppear {
-            loadGoals()
+            if let current = goals.first?.nutritionValues { updateGoalFields(from: current) }
             loadGeminiAPIKeyStatus()
+        }
+        .onChange(of: isVisible) { _, visible in
+            if visible {
+                if let current = goals.first?.nutritionValues { updateGoalFields(from: current) }
+                loadGeminiAPIKeyStatus()
+            }
+        }
+        .onChange(of: goals.first?.nutritionValues) { _, current in
+            if let current { updateGoalFields(from: current) }
         }
         .onChange(of: calories) { _, value in
             clearGoalMessageWhenCorrected(
@@ -314,12 +330,23 @@ struct SettingsView: View {
         }
     }
 
-    private func loadGoals() {
-        guard let current = goals.first else { return }
-        calories = current.calories.foodieEditableNumber
-        protein = current.protein.foodieEditableNumber
-        fat = current.fat.foodieEditableNumber
-        carbs = current.carbs.foodieEditableNumber
+    private func updateGoalFields(from current: NutritionValues) {
+        if let loadedGoals {
+            calories = Self.updatedGoalText(calories, previous: loadedGoals.calories, current: current.calories)
+            protein = Self.updatedGoalText(protein, previous: loadedGoals.protein, current: current.protein)
+            fat = Self.updatedGoalText(fat, previous: loadedGoals.fat, current: current.fat)
+            carbs = Self.updatedGoalText(carbs, previous: loadedGoals.carbs, current: current.carbs)
+        } else {
+            calories = current.calories.foodieEditableNumber
+            protein = current.protein.foodieEditableNumber
+            fat = current.fat.foodieEditableNumber
+            carbs = current.carbs.foodieEditableNumber
+        }
+        loadedGoals = current
+    }
+
+    static func updatedGoalText(_ text: String, previous: Double, current: Double) -> String {
+        FoodieNumberParser.double(from: text) == previous ? current.foodieEditableNumber : text
     }
 
     private func saveGoals() {

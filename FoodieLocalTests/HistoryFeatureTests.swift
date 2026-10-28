@@ -5,6 +5,199 @@ import XCTest
 
 @MainActor
 final class HistoryFeatureTests: XCTestCase {
+    func testUpdatedGoalsPreserveEditedFieldsAndRefreshUnchangedFields() {
+        XCTAssertEqual(SettingsView.updatedGoalText("2100", previous: 2100, current: 1800), "1800")
+        XCTAssertEqual(SettingsView.updatedGoalText("2200", previous: 2100, current: 1800), "2200")
+        XCTAssertEqual(SettingsView.updatedGoalText("", previous: 2100, current: 1800), "")
+    }
+
+    func testOnlyAComponentMatchingTheWholeMealIsAMirror() {
+        let component = FoodComponent(name: "Рис", estimatedGrams: 100, calories: 130, protein: 3, fat: 1, carbs: 28)
+        let meal = MealEntry(
+            name: "Рис", mealType: .lunch, calories: 130, protein: 3,
+            fat: 1, carbs: 28, estimatedWeight: 100, components: [component]
+        )
+
+        XCTAssertTrue(component.isMirror(of: meal))
+        component.name = "Крупа"
+        XCTAssertFalse(component.isMirror(of: meal))
+        component.name = "Рис"
+        component.calories = 120
+        XCTAssertFalse(component.isMirror(of: meal))
+    }
+
+    func testMealDetailRefreshesExternalChangesWithoutDiscardingLocalEdits() {
+        let originalDate = Date(timeIntervalSince1970: 1_000)
+        let meal = MealEntry(
+            consumedAt: originalDate, name: "Обед", mealType: .lunch,
+            calories: 200, protein: 10, fat: 5, carbs: 20
+        )
+        var previous = MealDetailEditorState(entry: meal)
+        var form = previous
+        form.update("Мой обед", for: \.name)
+        form.update("7", for: \.fat)
+
+        meal.name = "Другой обед"
+        meal.calories = 500
+        meal.protein = 25
+        meal.fat = 9
+        meal.estimatedWeight = 150
+        meal.mealType = .dinner
+        meal.consumedAt = originalDate.addingTimeInterval(3_600)
+        let current = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: current)
+
+        XCTAssertEqual(form.name, "Мой обед")
+        XCTAssertEqual(form.calories, "500")
+        XCTAssertEqual(form.protein, "25")
+        XCTAssertEqual(form.fat, "7")
+        XCTAssertEqual(form.weight, "150")
+        XCTAssertEqual(form.mealType, .dinner)
+        XCTAssertEqual(form.consumedAt, meal.consumedAt)
+        XCTAssertTrue(form.hasConflictingChanges(from: previous, to: current))
+
+        meal.calories = 600
+        let latest = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: latest)
+        XCTAssertEqual(form.calories, "600")
+        XCTAssertEqual(form.name, "Мой обед")
+        XCTAssertTrue(form.hasConflictingChanges(from: previous, to: latest))
+
+        form.update(latest.name, for: \.name)
+        form.update(latest.fat, for: \.fat)
+        form.refreshUneditedFields(from: &previous, to: latest)
+        XCTAssertFalse(form.hasConflictingChanges(from: previous, to: latest))
+    }
+
+    func testMealDetailDoesNotFlagChangesToDifferentFieldsAsConflicts() {
+        let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
+        var previous = MealDetailEditorState(entry: meal)
+        var form = previous
+        form.update("Мой обед", for: \.name)
+        meal.calories = 500
+        let current = MealDetailEditorState(entry: meal)
+
+        form.refreshUneditedFields(from: &previous, to: current)
+
+        XCTAssertEqual(form.name, "Мой обед")
+        XCTAssertEqual(form.calories, "500")
+        XCTAssertFalse(form.hasConflictingChanges(from: previous, to: current))
+    }
+
+    func testMealDetailKeepsAnExplicitReturnToTheOriginalValueAfterConflict() {
+        let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
+        var previous = MealDetailEditorState(entry: meal)
+        var form = previous
+        form.update("300", for: \.calories)
+        meal.calories = 500
+        let current = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: current)
+
+        form.update("200", for: \.calories)
+        form.refreshUneditedFields(from: &previous, to: current)
+
+        XCTAssertEqual(form.calories, "200")
+        XCTAssertTrue(form.hasConflictingChanges(from: previous, to: current))
+    }
+
+    func testComponentNameAndWeightChangesKeepEditedMealTotals() throws {
+        let component = MealComponentDraft(
+            name: "Рис", estimatedGrams: 100, calories: 100,
+            proteinGrams: 10, fatGrams: 5, carbsGrams: 20
+        )
+        let draft = try MealDraft(
+            dishName: "Обед", calories: 100, proteinGrams: 10,
+            fatGrams: 5, carbsGrams: 20, components: [component]
+        )
+        var form = MealDraftEditorState(draft: draft)
+        form.calories = "150"
+        form.protein = "15"
+
+        let originalComponents = form.components
+        form.components[0].name = "Коричневый рис"
+        form.components[0].estimatedGrams = "120"
+        form.recalculateNutritionIfNeeded(previousComponents: originalComponents)
+
+        XCTAssertEqual(form.calories, "150")
+        XCTAssertEqual(form.protein, "15")
+
+        let renamedComponents = form.components
+        form.components[0].calories = "120"
+        form.recalculateNutritionIfNeeded(previousComponents: renamedComponents)
+
+        XCTAssertEqual(form.calories, "120")
+        XCTAssertEqual(form.protein, "15")
+
+        let beforeFormatting = form.components
+        form.components[0].proteinGrams = "10.0"
+        form.recalculateNutritionIfNeeded(previousComponents: beforeFormatting)
+        XCTAssertEqual(form.protein, "15")
+
+        let beforeAdding = form.components
+        form.components.append(.empty)
+        form.recalculateNutritionIfNeeded(previousComponents: beforeAdding)
+        let incompleteComponents = form.components
+        form.components[1].calories = "50"
+        form.recalculateNutritionIfNeeded(previousComponents: incompleteComponents)
+
+        XCTAssertEqual(form.calories, "170")
+        XCTAssertEqual(form.protein, "15")
+    }
+
+    func testRemovingAComponentPreservesManualAdjustmentsAndUnknownValues() throws {
+        let draft = try MealDraft(
+            dishName: "Обед", calories: 150.1, proteinGrams: 10, fatGrams: 5, carbsGrams: 60,
+            components: [
+                MealComponentDraft(name: "Рис", calories: 100, proteinGrams: 10, fatGrams: 5, carbsGrams: 20),
+                MealComponentDraft(name: "Соус", calories: 50.1, proteinGrams: 0, carbsGrams: 40)
+            ]
+        )
+        var form = MealDraftEditorState(draft: draft)
+        form.calories = "200.3"
+        form.protein = "15"
+        form.fat = "7"
+        form.carbs = "15"
+
+        let previousComponents = form.components
+        form.components.removeLast()
+        form.recalculateNutritionIfNeeded(previousComponents: previousComponents)
+
+        XCTAssertEqual(form.calories, "150.2")
+        XCTAssertEqual(form.protein, "15")
+        XCTAssertEqual(form.fat, "7")
+        XCTAssertEqual(form.carbs, "15")
+    }
+
+    func testDiaryFollowsTheNewDayOnlyWhenShowingThePreviousToday() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let yesterday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 27)))
+        let today = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 28, hour: 9)))
+        let earlier = try XCTUnwrap(calendar.date(byAdding: .day, value: -2, to: yesterday))
+
+        XCTAssertEqual(
+            yesterday.foodieFollowingToday(previousToday: yesterday, now: today, calendar: calendar),
+            calendar.startOfDay(for: today)
+        )
+        XCTAssertEqual(
+            earlier.foodieFollowingToday(previousToday: yesterday, now: today, calendar: calendar),
+            earlier
+        )
+    }
+
+    func testStoredMealPhotoCanBeLoadedAndMissingPhotoReportsAnError() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let photoStore = MealPhotoStore(rootURL: root)
+        let photo = Data([1, 2, 3, 4])
+
+        let relativePath = try photoStore.save(data: photo, mimeType: "image/png")
+
+        XCTAssertEqual(try photoStore.load(relativePath: relativePath), photo)
+        try photoStore.remove(relativePath: relativePath)
+        XCTAssertThrowsError(try photoStore.load(relativePath: relativePath))
+    }
+
     func testFavoriteFoodScalesNutritionByServingAndTrimsName() throws {
         let food = try FavoriteFood.validated(
             name: "  Овсянка  ",

@@ -91,8 +91,8 @@ struct MealDraftEditorView: View {
                 .disabled(isRestartDisabled)
                 .accessibilityLabel(AppLocalization.string(restartTitle))
         }
-        .onChange(of: form.components) { _, _ in
-            form.recalculateNutritionFromComponents()
+        .onChange(of: form.components) { previousComponents, _ in
+            form.recalculateNutritionIfNeeded(previousComponents: previousComponents)
         }
     }
 

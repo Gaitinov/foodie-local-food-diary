@@ -28,21 +28,34 @@ struct RootView: View {
     @StateObject private var dayTransferClipboard = DayMealTransferClipboard()
 #if os(macOS)
     @State private var selectedTab: RootTab = .diary
+    @State private var hasOpenedHistory = false
+    @State private var hasOpenedSettings = false
 #endif
 
     var body: some View {
 #if os(macOS)
         VStack(spacing: 0) {
-            Group {
-                switch selectedTab {
-                case .diary:
-                    TodayView()
-                        .environmentObject(dayTransferClipboard)
-                case .history:
+            ZStack {
+                TodayView()
+                    .environmentObject(dayTransferClipboard)
+                    .opacity(selectedTab == .diary ? 1 : 0)
+                    .disabled(selectedTab != .diary)
+                    .allowsHitTesting(selectedTab == .diary)
+                    .accessibilityHidden(selectedTab != .diary)
+                if hasOpenedHistory {
                     HistoryView()
                         .environmentObject(dayTransferClipboard)
-                case .settings:
-                    SettingsView()
+                        .opacity(selectedTab == .history ? 1 : 0)
+                        .disabled(selectedTab != .history)
+                        .allowsHitTesting(selectedTab == .history)
+                        .accessibilityHidden(selectedTab != .history)
+                }
+                if hasOpenedSettings {
+                    SettingsView(isVisible: selectedTab == .settings)
+                        .opacity(selectedTab == .settings ? 1 : 0)
+                        .disabled(selectedTab != .settings)
+                        .allowsHitTesting(selectedTab == .settings)
+                        .accessibilityHidden(selectedTab != .settings)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,6 +72,10 @@ struct RootView: View {
                 )
             )
         )
+        .onChange(of: selectedTab) { _, tab in
+            if tab == .history { hasOpenedHistory = true }
+            if tab == .settings { hasOpenedSettings = true }
+        }
 #else
         TabView {
             TodayView()

@@ -401,6 +401,57 @@ struct MealDraftEditorState: Equatable {
         carbs = total.carbs.foodieEditableNumber
     }
 
+    mutating func recalculateNutritionIfNeeded(previousComponents: [MealComponentEditorState]) {
+        guard !components.isEmpty else { return }
+        let structureChanged = previousComponents.map(\.id) != components.map(\.id)
+        let currentIDs = Set(components.map(\.id))
+        let previousIDs = Set(previousComponents.map(\.id))
+        let removedComponents = previousComponents.filter { !currentIDs.contains($0.id) }
+        let onlyRemovedComponents = !removedComponents.isEmpty && currentIDs.isSubset(of: previousIDs)
+        let fields: [(KeyPath<MealComponentEditorState, String>, WritableKeyPath<MealDraftEditorState, String>, NutritionInputField)] = [
+            (\.calories, \.calories, .mealCalories),
+            (\.proteinGrams, \.protein, .mealMacroGrams),
+            (\.fatGrams, \.fat, .mealMacroGrams),
+            (\.carbsGrams, \.carbs, .mealMacroGrams)
+        ]
+        for (componentField, totalField, rule) in fields {
+            let oldValues = previousComponents.map {
+                FoodieNumberParser.validatedDouble(from: $0[keyPath: componentField], field: rule)
+            }
+            let newValues = components.map {
+                FoodieNumberParser.validatedDouble(from: $0[keyPath: componentField], field: rule)
+            }
+            guard structureChanged || oldValues != newValues else { continue }
+
+            if onlyRemovedComponents {
+                let removedValues = removedComponents.compactMap {
+                    FoodieNumberParser.validatedDouble(from: $0[keyPath: componentField], field: rule)
+                }
+                guard removedValues.count == removedComponents.count,
+                      let total = FoodieNumberParser.validatedDouble(from: self[keyPath: totalField], field: rule) else {
+                    continue
+                }
+                let decimalValues = ([total] + removedValues).compactMap {
+                    Decimal(string: $0.foodieEditableNumber, locale: Locale(identifier: "en_US_POSIX"))
+                }
+                let updatedTotal: Double
+                if decimalValues.count == removedValues.count + 1 {
+                    let result = decimalValues.dropFirst().reduce(decimalValues[0]) { $0 - $1 }
+                    updatedTotal = NSDecimalNumber(decimal: result).doubleValue
+                } else {
+                    updatedTotal = total - removedValues.reduce(0, +)
+                }
+                guard updatedTotal != total, rule.accepts(updatedTotal) else { continue }
+                self[keyPath: totalField] = updatedTotal.foodieEditableNumber
+                continue
+            }
+
+            let values = newValues.compactMap { $0 }
+            guard values.count == components.count else { continue }
+            self[keyPath: totalField] = values.reduce(0, +).foodieEditableNumber
+        }
+    }
+
     func makeDraft() throws -> MealDraft {
         let componentDrafts = try components.map { try $0.makeDraft() }
         let calories = try parseOptional(calories, field: "калорий", rule: .mealCalories)

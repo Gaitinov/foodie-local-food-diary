@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 #if os(macOS)
@@ -6,11 +7,15 @@ import AppKit
 
 struct TodayView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \MealEntry.consumedAt, order: .reverse) private var entries: [MealEntry]
     @Query private var goals: [DailyGoals]
     @State private var selectedDate = Date.now.foodieStartOfDay
+    @State private var observedToday = Date.now.foodieStartOfDay
     @State private var isAddMealPresented = false
     @State private var deletionMessage: String?
+    @State private var mealToDelete: MealEntry?
+    @State private var isDeleteConfirmationPresented = false
 
     private var selectedDayEntries: [MealEntry] {
         entries.filter { $0.consumedAt.foodieIsSameDay(as: selectedDate) }
@@ -74,6 +79,27 @@ struct TodayView: View {
                 AddMealSheet(targetDate: selectedDate)
             }
         }
+        .onAppear { updateToday() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { updateToday() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            updateToday()
+        }
+        .confirmationDialog(
+            "Удалить эту запись?",
+            isPresented: $isDeleteConfirmationPresented,
+            titleVisibility: .visible,
+            presenting: mealToDelete
+        ) { meal in
+            Button("Удалить", role: .destructive) {
+                delete(meal)
+                mealToDelete = nil
+            }
+            Button("Отмена", role: .cancel) { mealToDelete = nil }
+        } message: { meal in
+            Text(meal.name)
+        }
         .alert("Удалить запись", isPresented: Binding(
             get: { deletionMessage != nil },
             set: { if !$0 { deletionMessage = nil } }
@@ -107,7 +133,7 @@ struct TodayView: View {
                                 MealSection(
                                     mealType: mealType,
                                     entries: selectedDayEntries.filter { $0.mealType == mealType },
-                                    onDelete: delete
+                                    onDelete: requestDeletion
                                 )
                             }
                         }
@@ -190,6 +216,17 @@ struct TodayView: View {
         selectedDate = newDate
     }
 
+    private func updateToday() {
+        let today = Date.now.foodieStartOfDay
+        selectedDate = selectedDate.foodieFollowingToday(previousToday: observedToday, now: today)
+        observedToday = today
+    }
+
+    private func requestDeletion(_ meal: MealEntry) {
+        mealToDelete = meal
+        isDeleteConfirmationPresented = true
+    }
+
     private func delete(_ meal: MealEntry) {
         do {
             if try MealEntryDeletion.delete(meal, in: modelContext) == .deletedButPhotoCleanupFailed {
@@ -219,19 +256,35 @@ private struct MealSection: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(entries) { meal in
-                        NavigationLink {
-                            MealDetailView(entry: meal)
-                        } label: {
-                            MealRowView(meal: meal)
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions {
-                            Button(role: .destructive) {
+                        HStack(spacing: 8) {
+                            NavigationLink {
+                                MealDetailView(entry: meal)
+                            } label: {
+                                MealRowView(meal: meal)
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
                                 onDelete(meal)
                             } label: {
-                                Label("Удалить", systemImage: "trash")
+                                Image(systemName: "trash")
+                                    .foregroundStyle(.red)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(AppLocalization.format("Удалить %@", meal.name))
                         }
+                        .contentShape(Rectangle())
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 20)
+                                .onEnded { value in
+                                    let horizontal = value.translation.width
+                                    let vertical = value.translation.height
+                                    guard horizontal <= -48, abs(horizontal) > abs(vertical) * 1.5 else { return }
+                                    onDelete(meal)
+                                }
+                        )
                     }
                 }
                 .padding(.horizontal, 14)

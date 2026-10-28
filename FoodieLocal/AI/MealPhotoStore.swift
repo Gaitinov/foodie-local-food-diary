@@ -32,6 +32,10 @@ struct MealPhotoStore {
         return try save(data: data, mimeType: mimeType)
     }
 
+    func load(relativePath: String) throws -> Data {
+        try Data(contentsOf: rootURL.appendingPathComponent(relativePath))
+    }
+
     func remove(relativePath: String) throws {
         let fileURL = rootURL.appendingPathComponent(relativePath)
         guard fileManager.fileExists(atPath: fileURL.path) else { return }

@@ -11,81 +11,84 @@ struct AddMealSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(spacing: 0) {
 #if os(macOS)
                 MobileMacNavigationBar(title: "Добавить еду", onClose: { dismiss() })
 #endif
 
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
 #if os(iOS)
-                Text("Добавить еду")
-                    .font(.title.bold())
+                        Text("Добавить еду")
+                            .font(.title.bold())
 #endif
 
-                Text(AppLocalization.string("Use Apple Intelligence or Gemini for a photo or description, or enter the meal manually offline."))
-                    .foregroundStyle(.secondary)
+                        Text(AppLocalization.string("Use Apple Intelligence or Gemini for a photo or description, or enter the meal manually offline."))
+                            .foregroundStyle(.secondary)
 
-                VStack(spacing: 12) {
-                    NavigationLink {
-                        FavoriteFoodsView(targetDate: targetDate) {
-                            dismiss()
-                        }
-                    } label: {
-                        AddMealOptionLabel(
-                            title: "Избранные продукты",
-                            subtitle: "Быстро добавить продукт с привычной порцией",
-                            systemImage: "star.fill"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("add-meal.favorites")
+                        VStack(spacing: 12) {
+                            NavigationLink {
+                                FavoriteFoodsView(targetDate: targetDate) {
+                                    dismiss()
+                                }
+                            } label: {
+                                AddMealOptionLabel(
+                                    title: "Избранные продукты",
+                                    subtitle: "Быстро добавить продукт с привычной порцией",
+                                    systemImage: "star.fill"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("add-meal.favorites")
 
-                    NavigationLink {
-                        PhotoMealView(targetDate: targetDate) {
-                            dismiss()
-                        }
-                    } label: {
-                        AddMealOptionLabel(
-                            title: "Фото",
-                            subtitle: "Распознать блюдо и проверить результат",
-                            systemImage: "camera.fill"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("add-meal.photo")
+                            NavigationLink {
+                                PhotoMealView(targetDate: targetDate) {
+                                    dismiss()
+                                }
+                            } label: {
+                                AddMealOptionLabel(
+                                    title: "Фото",
+                                    subtitle: "Распознать блюдо и проверить результат",
+                                    systemImage: "camera.fill"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("add-meal.photo")
 
-                    NavigationLink {
-                        TextMealView(targetDate: targetDate) {
-                            dismiss()
-                        }
-                    } label: {
-                        AddMealOptionLabel(
-                            title: "Описание",
-                            subtitle: "Опишите, что вы съели",
-                            systemImage: "pencil.and.scribble"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("add-meal.description")
+                            NavigationLink {
+                                TextMealView(targetDate: targetDate) {
+                                    dismiss()
+                                }
+                            } label: {
+                                AddMealOptionLabel(
+                                    title: "Описание",
+                                    subtitle: "Опишите, что вы съели",
+                                    systemImage: "pencil.and.scribble"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("add-meal.description")
 
-                    NavigationLink {
-                        ManualMealView(targetDate: targetDate) {
-                            dismiss()
+                            NavigationLink {
+                                ManualMealView(targetDate: targetDate) {
+                                    dismiss()
+                                }
+                            } label: {
+                                AddMealOptionLabel(
+                                    title: "Вручную",
+                                    subtitle: "Введите данные самостоятельно",
+                                    systemImage: "keyboard"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("add-meal.manual")
                         }
-                    } label: {
-                        AddMealOptionLabel(
-                            title: "Вручную",
-                            subtitle: "Введите данные самостоятельно",
-                            systemImage: "keyboard"
-                        )
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("add-meal.manual")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(24)
                 }
-
-                Spacer()
             }
 #if os(iOS)
-            .padding(24)
             .navigationTitle("Новая запись")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -95,9 +98,6 @@ struct AddMealSheet: View {
                     }
                 }
             }
-#else
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
 #endif
         }
 #if os(macOS)
