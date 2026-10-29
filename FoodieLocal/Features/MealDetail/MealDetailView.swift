@@ -31,14 +31,30 @@ struct MealDetailEditorState: Equatable {
     }
 
     mutating func refreshUneditedFields(from previous: inout Self, to current: Self) {
-        Self.refresh(&name, previous: &previous.name, current: current.name, edited: editedFields.contains(\.name))
-        Self.refresh(&weight, previous: &previous.weight, current: current.weight, edited: editedFields.contains(\.weight))
-        Self.refresh(&calories, previous: &previous.calories, current: current.calories, edited: editedFields.contains(\.calories))
-        Self.refresh(&protein, previous: &previous.protein, current: current.protein, edited: editedFields.contains(\.protein))
-        Self.refresh(&fat, previous: &previous.fat, current: current.fat, edited: editedFields.contains(\.fat))
-        Self.refresh(&carbs, previous: &previous.carbs, current: current.carbs, edited: editedFields.contains(\.carbs))
-        Self.refresh(&mealType, previous: &previous.mealType, current: current.mealType, edited: editedFields.contains(\.mealType))
-        Self.refresh(&consumedAt, previous: &previous.consumedAt, current: current.consumedAt, edited: editedFields.contains(\.consumedAt))
+        if Self.refresh(&name, previous: &previous.name, current: current.name, edited: editedFields.contains(\.name)) {
+            editedFields.remove(\.name)
+        }
+        if Self.refresh(&weight, previous: &previous.weight, current: current.weight, edited: editedFields.contains(\.weight)) {
+            editedFields.remove(\.weight)
+        }
+        if Self.refresh(&calories, previous: &previous.calories, current: current.calories, edited: editedFields.contains(\.calories)) {
+            editedFields.remove(\.calories)
+        }
+        if Self.refresh(&protein, previous: &previous.protein, current: current.protein, edited: editedFields.contains(\.protein)) {
+            editedFields.remove(\.protein)
+        }
+        if Self.refresh(&fat, previous: &previous.fat, current: current.fat, edited: editedFields.contains(\.fat)) {
+            editedFields.remove(\.fat)
+        }
+        if Self.refresh(&carbs, previous: &previous.carbs, current: current.carbs, edited: editedFields.contains(\.carbs)) {
+            editedFields.remove(\.carbs)
+        }
+        if Self.refresh(&mealType, previous: &previous.mealType, current: current.mealType, edited: editedFields.contains(\.mealType)) {
+            editedFields.remove(\.mealType)
+        }
+        if Self.refresh(&consumedAt, previous: &previous.consumedAt, current: current.consumedAt, edited: editedFields.contains(\.consumedAt)) {
+            editedFields.remove(\.consumedAt)
+        }
     }
 
     func hasConflictingChanges(from previous: Self, to current: Self) -> Bool {
@@ -52,15 +68,32 @@ struct MealDetailEditorState: Equatable {
             || Self.conflicts(consumedAt, previous: previous.consumedAt, current: current.consumedAt, edited: editedFields.contains(\.consumedAt))
     }
 
-    mutating func update<Value: Equatable>(_ value: Value, for keyPath: WritableKeyPath<Self, Value>) {
+    mutating func update<Value: Equatable>(
+        _ value: Value,
+        for keyPath: WritableKeyPath<Self, Value>,
+        previousValue: Value,
+        currentValue: Value
+    ) {
         guard self[keyPath: keyPath] != value else { return }
         self[keyPath: keyPath] = value
-        editedFields.insert(keyPath)
+        // A match with a newer live value may be a transient keystroke, so only a return to the unchanged baseline clears the edit.
+        if value == previousValue && previousValue == currentValue {
+            editedFields.remove(keyPath)
+        } else {
+            editedFields.insert(keyPath)
+        }
     }
 
-    private static func refresh<Value: Equatable>(_ value: inout Value, previous: inout Value, current: Value, edited: Bool) {
+    private static func refresh<Value: Equatable>(
+        _ value: inout Value,
+        previous: inout Value,
+        current: Value,
+        edited: Bool
+    ) -> Bool {
         if !edited { value = current }
-        if value == current { previous = current }
+        guard value == current else { return false }
+        previous = current
+        return true
     }
 
     private static func conflicts<Value: Equatable>(_ value: Value, previous: Value, current: Value, edited: Bool) -> Bool {
@@ -271,29 +304,54 @@ struct MealDetailView: View {
         }
         .onChange(of: form.name) { _, value in updateNameValidation(value) }
         .onChange(of: form.weight) { _, value in
-            clearValidationIfCorrected(.weight, isValid: isValidNumericEdit(
-                value, rule: .portionWeight, previousValue: entry.estimatedWeight, allowsBlank: true
-            ))
+            updateNumericValidation(
+                .weight,
+                text: value,
+                isValid: isValidNumericEdit(
+                    value, rule: .portionWeight, previousValue: entry.estimatedWeight, allowsBlank: true
+                ),
+                invalidMessage: AppLocalization.invalidValue(field: "веса", rule: .portionWeight)
+            )
         }
         .onChange(of: form.calories) { _, value in
-            clearValidationIfCorrected(.calories, isValid: isValidNumericEdit(
-                value, rule: .mealCalories, previousValue: entry.calories, allowsBlank: false
-            ))
+            updateNumericValidation(
+                .calories,
+                text: value,
+                isValid: isValidNumericEdit(
+                    value, rule: .mealCalories, previousValue: entry.calories, allowsBlank: false
+                ),
+                invalidMessage: AppLocalization.invalidValue(field: "калорий", rule: .mealCalories)
+            )
         }
         .onChange(of: form.protein) { _, value in
-            clearValidationIfCorrected(.protein, isValid: isValidNumericEdit(
-                value, rule: .mealMacroGrams, previousValue: entry.protein, allowsBlank: true
-            ))
+            updateNumericValidation(
+                .protein,
+                text: value,
+                isValid: isValidNumericEdit(
+                    value, rule: .mealMacroGrams, previousValue: entry.protein, allowsBlank: true
+                ),
+                invalidMessage: AppLocalization.invalidValue(field: "белка", rule: .mealMacroGrams)
+            )
         }
         .onChange(of: form.fat) { _, value in
-            clearValidationIfCorrected(.fat, isValid: isValidNumericEdit(
-                value, rule: .mealMacroGrams, previousValue: entry.fat, allowsBlank: true
-            ))
+            updateNumericValidation(
+                .fat,
+                text: value,
+                isValid: isValidNumericEdit(
+                    value, rule: .mealMacroGrams, previousValue: entry.fat, allowsBlank: true
+                ),
+                invalidMessage: AppLocalization.invalidValue(field: "жиров", rule: .mealMacroGrams)
+            )
         }
         .onChange(of: form.carbs) { _, value in
-            clearValidationIfCorrected(.carbs, isValid: isValidNumericEdit(
-                value, rule: .mealMacroGrams, previousValue: entry.carbs, allowsBlank: true
-            ))
+            updateNumericValidation(
+                .carbs,
+                text: value,
+                isValid: isValidNumericEdit(
+                    value, rule: .mealMacroGrams, previousValue: entry.carbs, allowsBlank: true
+                ),
+                invalidMessage: AppLocalization.invalidValue(field: "углеводов", rule: .mealMacroGrams)
+            )
         }
 #if os(iOS)
         .toolbar {
@@ -345,7 +403,15 @@ struct MealDetailView: View {
     private func fieldBinding<Value: Equatable>(_ keyPath: WritableKeyPath<MealDetailEditorState, Value>) -> Binding<Value> {
         Binding(
             get: { form[keyPath: keyPath] },
-            set: { form.update($0, for: keyPath) }
+            set: {
+                let current = MealDetailEditorState(entry: entry)
+                form.update(
+                    $0,
+                    for: keyPath,
+                    previousValue: loadedForm[keyPath: keyPath],
+                    currentValue: current[keyPath: keyPath]
+                )
+            }
         )
     }
 
@@ -616,7 +682,10 @@ struct MealDetailView: View {
         validationField: ValidationField
     ) -> Double? {
         guard let value = FoodieNumberParser.double(from: text), value >= 0 else {
-            setValidation(AppLocalization.invalidValue(field: field, rule: rule), for: validationField)
+            let message = FoodieNumberParser.isAmbiguousDecimal(text)
+                ? AppLocalization.ambiguousNumber
+                : AppLocalization.invalidValue(field: field, rule: rule)
+            setValidation(message, for: validationField)
             return nil
         }
         guard rule.accepts(value, preserving: previousValue) else {
@@ -687,9 +756,20 @@ struct MealDetailView: View {
         }
     }
 
-    private func clearValidationIfCorrected(_ field: ValidationField, isValid: Bool) {
-        guard validationField == field, isValid else { return }
-        clearValidation()
+    private func updateNumericValidation(
+        _ field: ValidationField,
+        text: String,
+        isValid: Bool,
+        invalidMessage: String
+    ) {
+        guard validationField == field else { return }
+        if FoodieNumberParser.isAmbiguousDecimal(text) {
+            validationMessage = AppLocalization.ambiguousNumber
+        } else if isValid {
+            clearValidation()
+        } else {
+            validationMessage = invalidMessage
+        }
     }
 
     private func clearValidation() {
@@ -886,7 +966,10 @@ private struct MealFavoriteEditorView: View {
 
     private func save() {
         guard let portionGrams = FoodieNumberParser.double(from: portion) else {
-            showValidation(FavoriteFoodValidationError.invalidPortion.localizedDescription)
+            let message = FoodieNumberParser.isAmbiguousDecimal(portion)
+                ? AppLocalization.ambiguousNumber
+                : FavoriteFoodValidationError.invalidPortion.localizedDescription
+            showValidation(message)
             return
         }
 
@@ -913,6 +996,10 @@ private struct MealFavoriteEditorView: View {
     }
 
     private func clearValidation() {
+        if validationMessage == AppLocalization.ambiguousNumber,
+           FoodieNumberParser.isAmbiguousDecimal(portion) {
+            return
+        }
         validationMessage = nil
         isValidationFocused = false
     }

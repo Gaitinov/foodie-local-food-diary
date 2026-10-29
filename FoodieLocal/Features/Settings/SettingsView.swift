@@ -58,10 +58,10 @@ struct SettingsView: View {
                                 macGoalField("Жиры", text: $fat, unit: "г")
                                 macGoalField("Углеводы", text: $carbs, unit: "г")
 
-                                if let message {
+                                if let message, !messageIsError {
                                     Text(message)
                                         .font(.footnote)
-                                        .foregroundStyle(messageIsError ? .red : .green)
+                                        .foregroundStyle(.green)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .accessibilityFocused($isMessageFocused)
                                 }
@@ -157,10 +157,10 @@ struct SettingsView: View {
                     goalField("Жиры", text: $fat, unit: "г")
                     goalField("Углеводы", text: $carbs, unit: "г")
 
-                    if let message {
+                    if let message, !messageIsError {
                         Text(message)
                             .font(.footnote)
-                            .foregroundStyle(messageIsError ? .red : .green)
+                            .foregroundStyle(.green)
                             .accessibilityFocused($isMessageFocused)
                     }
                 } header: {
@@ -189,6 +189,18 @@ struct SettingsView: View {
             }
 #endif
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let message, messageIsError {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityFocused($isMessageFocused)
+                    .padding()
+                    .background(.thinMaterial)
+            }
+        }
         .navigationTitle("Настройки")
 #if os(iOS)
         .toolbar {
@@ -215,22 +227,38 @@ struct SettingsView: View {
         }
         .onChange(of: calories) { _, value in
             clearGoalMessageWhenCorrected(
-                .calories, text: value, rule: .dailyCalories, previousValue: (goals.first ?? DailyGoals()).calories
+                .calories,
+                text: value,
+                title: "Калории",
+                rule: .dailyCalories,
+                previousValue: (goals.first ?? DailyGoals()).calories
             )
         }
         .onChange(of: protein) { _, value in
             clearGoalMessageWhenCorrected(
-                .protein, text: value, rule: .dailyMacroGrams, previousValue: (goals.first ?? DailyGoals()).protein
+                .protein,
+                text: value,
+                title: "Белки",
+                rule: .dailyMacroGrams,
+                previousValue: (goals.first ?? DailyGoals()).protein
             )
         }
         .onChange(of: fat) { _, value in
             clearGoalMessageWhenCorrected(
-                .fat, text: value, rule: .dailyMacroGrams, previousValue: (goals.first ?? DailyGoals()).fat
+                .fat,
+                text: value,
+                title: "Жиры",
+                rule: .dailyMacroGrams,
+                previousValue: (goals.first ?? DailyGoals()).fat
             )
         }
         .onChange(of: carbs) { _, value in
             clearGoalMessageWhenCorrected(
-                .carbs, text: value, rule: .dailyMacroGrams, previousValue: (goals.first ?? DailyGoals()).carbs
+                .carbs,
+                text: value,
+                title: "Углеводы",
+                rule: .dailyMacroGrams,
+                previousValue: (goals.first ?? DailyGoals()).carbs
             )
         }
     }
@@ -417,6 +445,11 @@ struct SettingsView: View {
     private func loadGeminiAPIKeyStatus() {
         do {
             hasGeminiAPIKey = try KeychainStore.default.read()?.isEmpty == false
+            if geminiKeyMessageIsError,
+               geminiKeyMessage == AppLocalization.string("Не удалось проверить Keychain.") {
+                geminiKeyMessage = nil
+                geminiKeyMessageIsError = false
+            }
         } catch {
             hasGeminiAPIKey = false
             geminiKeyMessage = AppLocalization.string("Не удалось проверить Keychain.")
@@ -466,7 +499,9 @@ struct SettingsView: View {
     ) -> Double? {
         guard let value = FoodieNumberParser.double(from: text), value >= 0,
               rule.accepts(value, preserving: previousValue) else {
-            message = AppLocalization.invalidValue(field: title, rule: rule)
+            message = FoodieNumberParser.isAmbiguousDecimal(text)
+                ? AppLocalization.ambiguousNumber
+                : AppLocalization.invalidValue(field: title, rule: rule)
             messageIsError = true
             messageField = field
             isMessageFocused = true
@@ -478,14 +513,22 @@ struct SettingsView: View {
     private func clearGoalMessageWhenCorrected(
         _ field: GoalField,
         text: String,
+        title: String,
         rule: NutritionInputField,
         previousValue: Double
     ) {
         guard message != nil else { return }
         if messageIsError {
-            guard messageField == field,
-                  let value = FoodieNumberParser.double(from: text), value >= 0,
-                  rule.accepts(value, preserving: previousValue) else { return }
+            guard messageField == field else { return }
+            if FoodieNumberParser.isAmbiguousDecimal(text) {
+                message = AppLocalization.ambiguousNumber
+                return
+            }
+            guard let value = FoodieNumberParser.double(from: text), value >= 0,
+                  rule.accepts(value, preserving: previousValue) else {
+                message = AppLocalization.invalidValue(field: title, rule: rule)
+                return
+            }
         }
         message = nil
         messageIsError = false

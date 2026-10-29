@@ -48,11 +48,23 @@ enum FoodieNumberParser {
     static func double(from text: String, language: AppLanguage) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty,
+              !isAmbiguousDecimal(trimmed, language: language),
               let normalized = normalizedNumber(from: trimmed, language: language),
               let value = Double(normalized), value.isFinite else {
             return nil
         }
         return value
+    }
+
+    static func isAmbiguousDecimal(_ text: String, language: AppLanguage = .current) -> Bool {
+        guard language == .english else { return false }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = trimmed.split(separator: ",", omittingEmptySubsequences: false)
+        guard parts.count == 2,
+              ungroupedInteger(trimmed[...], separator: ",") != nil else {
+            return false
+        }
+        return !isZero(parts[0])
     }
 
     private static func normalizedNumber(from text: String, language: AppLanguage) -> String? {
@@ -87,13 +99,22 @@ enum FoodieNumberParser {
             return nil
         }
 
+        let parts = text.split(separator: groupingSeparator, omittingEmptySubsequences: false)
         if let integer = ungroupedInteger(text[...], separator: groupingSeparator) {
+            if parts.count == 2, isZero(parts[0]) {
+                return "\(parts[0]).\(parts[1])"
+            }
             return integer
         }
 
-        let parts = text.split(separator: groupingSeparator, omittingEmptySubsequences: false)
         guard parts.count == 2 else { return nil }
         return "\(parts[0]).\(parts[1])"
+    }
+
+    private static func isZero(_ text: Substring) -> Bool {
+        let sign = text.first.map { $0 == "-" || $0 == "+" ? 1 : 0 } ?? 0
+        let digits = text.dropFirst(sign)
+        return !digits.isEmpty && digits.allSatisfy { $0 == "0" }
     }
 
     private static func ungroupedInteger(_ text: Substring, separator: Character) -> String? {

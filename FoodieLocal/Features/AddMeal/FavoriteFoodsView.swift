@@ -386,6 +386,10 @@ private struct FavoriteFoodEditorView: View {
     }
 
     private func clearValidation() {
+        if validationMessage == AppLocalization.ambiguousNumber,
+           [calories, protein, fat, carbs, portion].contains(where: { FoodieNumberParser.isAmbiguousDecimal($0) }) {
+            return
+        }
         validationMessage = nil
         isValidationFocused = false
     }
@@ -397,6 +401,9 @@ private struct FavoriteFoodEditorView: View {
     ) throws -> Double {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !required && trimmed.isEmpty { return 0 }
+        if FoodieNumberParser.isAmbiguousDecimal(trimmed) {
+            throw FavoriteFoodValidationError.ambiguousNumber
+        }
         guard let value = FoodieNumberParser.double(from: trimmed) else {
             throw error
         }
@@ -460,6 +467,17 @@ private struct FavoriteFoodQuickAddView: View {
         .navigationBarBackButtonHidden(true)
 #else
         quickAddForm
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let validationMessage {
+                    FavoriteFoodValidationNotice(message: validationMessage)
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityFocused($isValidationFocused)
+                        .padding()
+                        .background(.thinMaterial)
+                }
+            }
             .navigationTitle(AppLocalization.string("Добавить продукт"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -571,22 +589,15 @@ private struct FavoriteFoodQuickAddView: View {
                 )
             }
 
-#if os(iOS)
-            if let validationMessage {
-                Section {
-                    FavoriteFoodValidationNotice(message: validationMessage)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lineLimit(nil)
-                        .accessibilityFocused($isValidationFocused)
-                }
-            }
-#endif
         }
     }
 #endif
 
     private func save() {
+        if FoodieNumberParser.isAmbiguousDecimal(portion) {
+            showValidation(AppLocalization.ambiguousNumber)
+            return
+        }
         guard let servingGrams, servingGrams > 0,
               NutritionInputField.portionWeight.accepts(servingGrams) else {
             showValidation(FavoriteFoodValidationError.invalidPortion.localizedDescription)
@@ -642,6 +653,10 @@ private struct FavoriteFoodQuickAddView: View {
     }
 
     private func clearValidation() {
+        if validationMessage == AppLocalization.ambiguousNumber,
+           FoodieNumberParser.isAmbiguousDecimal(portion) {
+            return
+        }
         validationMessage = nil
         isValidationFocused = false
     }

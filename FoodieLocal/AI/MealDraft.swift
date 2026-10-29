@@ -216,6 +216,7 @@ enum MealDraftError: LocalizedError, Equatable {
     case notesTooLong
     case invalidValue(String)
     case invalidNutritionValue(field: String, rule: NutritionInputField)
+    case ambiguousNumber(field: String, componentNumber: Int?, componentName: String?)
     case tooManyComponents
     case tooManyUncertainties
     case missingCalories
@@ -238,6 +239,12 @@ enum MealDraftError: LocalizedError, Equatable {
             AppLocalization.invalidValue(field: field)
         case let .invalidNutritionValue(field, rule):
             AppLocalization.invalidValue(field: field, rule: rule)
+        case let .ambiguousNumber(field, componentNumber, componentName):
+            AppLocalization.ambiguousNumber(
+                field: field,
+                componentNumber: componentNumber,
+                componentName: componentName
+            )
         case .tooManyComponents:
             AppLocalization.string("The response contains too many meal components.")
         case .tooManyUncertainties:
@@ -297,14 +304,14 @@ struct MealComponentEditorState: Identifiable, Equatable {
         self.carbsGrams = carbsGrams
     }
 
-    func makeDraft() throws -> MealComponentDraft {
+    func makeDraft(componentNumber: Int) throws -> MealComponentDraft {
         MealComponentDraft(
             name: name,
-            estimatedGrams: try parseOptional(estimatedGrams, field: "веса компонента", rule: .portionWeight),
-            calories: try parseOptional(calories, field: "калорий компонента", rule: .mealCalories),
-            proteinGrams: try parseOptional(proteinGrams, field: "белка компонента", rule: .mealMacroGrams),
-            fatGrams: try parseOptional(fatGrams, field: "жиров компонента", rule: .mealMacroGrams),
-            carbsGrams: try parseOptional(carbsGrams, field: "углеводов компонента", rule: .mealMacroGrams)
+            estimatedGrams: try parseOptional(estimatedGrams, field: "веса компонента", rule: .portionWeight, componentNumber: componentNumber, componentName: name),
+            calories: try parseOptional(calories, field: "калорий компонента", rule: .mealCalories, componentNumber: componentNumber, componentName: name),
+            proteinGrams: try parseOptional(proteinGrams, field: "белка компонента", rule: .mealMacroGrams, componentNumber: componentNumber, componentName: name),
+            fatGrams: try parseOptional(fatGrams, field: "жиров компонента", rule: .mealMacroGrams, componentNumber: componentNumber, componentName: name),
+            carbsGrams: try parseOptional(carbsGrams, field: "углеводов компонента", rule: .mealMacroGrams, componentNumber: componentNumber, componentName: name)
         )
     }
 
@@ -318,6 +325,22 @@ struct MealComponentEditorState: Identifiable, Equatable {
     }
 }
 
+private struct MealComponentNutritionContribution: Equatable {
+    var calories: Double?
+    var protein: Double?
+    var fat: Double?
+    var carbs: Double?
+
+    static let zero = MealComponentNutritionContribution(calories: 0, protein: 0, fat: 0, carbs: 0)
+}
+
+private struct MealDraftNutritionTotals: Equatable {
+    var calories: Double?
+    var protein: Double?
+    var fat: Double?
+    var carbs: Double?
+}
+
 struct MealDraftEditorState: Equatable {
     var name: String
     var weight: String
@@ -328,6 +351,26 @@ struct MealDraftEditorState: Equatable {
     var notes: String
     var components: [MealComponentEditorState]
     var confidence: AIConfidence
+    // Existing nil fields stay unknown; new IDs are seeded with zero for every nutrient.
+    private var appliedComponentNutrition: [UUID: MealComponentNutritionContribution] = [:]
+    private var lastAccountedNutritionTotals = MealDraftNutritionTotals(
+        calories: nil, protein: nil, fat: nil, carbs: nil
+    )
+
+    private typealias NutritionFieldMapping = (
+        KeyPath<MealComponentEditorState, String>,
+        WritableKeyPath<MealDraftEditorState, String>,
+        WritableKeyPath<MealComponentNutritionContribution, Double?>,
+        WritableKeyPath<MealDraftNutritionTotals, Double?>,
+        NutritionInputField
+    )
+
+    private static let nutritionFieldMappings: [NutritionFieldMapping] = [
+        (\.calories, \.calories, \.calories, \.calories, .mealCalories),
+        (\.proteinGrams, \.protein, \.protein, \.protein, .mealMacroGrams),
+        (\.fatGrams, \.fat, \.fat, \.fat, .mealMacroGrams),
+        (\.carbsGrams, \.carbs, \.carbs, \.carbs, .mealMacroGrams)
+    ]
 
     static var empty: MealDraftEditorState {
         MealDraftEditorState(
@@ -353,6 +396,13 @@ struct MealDraftEditorState: Equatable {
         notes = draft.notes
         components = draft.components.map(MealComponentEditorState.init)
         confidence = draft.confidence
+        appliedComponentNutrition = Self.componentNutritionContributions(for: components)
+        lastAccountedNutritionTotals = Self.parsedNutritionTotals(
+            calories: calories,
+            protein: protein,
+            fat: fat,
+            carbs: carbs
+        )
     }
 
     private init(
@@ -375,6 +425,10 @@ struct MealDraftEditorState: Equatable {
         self.notes = notes
         self.components = components
         self.confidence = confidence
+        appliedComponentNutrition = [:]
+        lastAccountedNutritionTotals = MealDraftNutritionTotals(
+            calories: nil, protein: nil, fat: nil, carbs: nil
+        )
     }
 
     var nutritionValues: NutritionValues? {
@@ -399,22 +453,28 @@ struct MealDraftEditorState: Equatable {
         protein = total.protein.foodieEditableNumber
         fat = total.fat.foodieEditableNumber
         carbs = total.carbs.foodieEditableNumber
+        appliedComponentNutrition = Self.componentNutritionContributions(for: components)
+        lastAccountedNutritionTotals = Self.parsedNutritionTotals(
+            calories: calories,
+            protein: protein,
+            fat: fat,
+            carbs: carbs
+        )
     }
 
     mutating func recalculateNutritionIfNeeded(previousComponents: [MealComponentEditorState]) {
-        guard !components.isEmpty else { return }
+        accountForManualNutritionTotals(from: previousComponents)
+        guard !components.isEmpty else {
+            appliedComponentNutrition.removeAll()
+            return
+        }
         let structureChanged = previousComponents.map(\.id) != components.map(\.id)
         let currentIDs = Set(components.map(\.id))
         let previousIDs = Set(previousComponents.map(\.id))
         let removedComponents = previousComponents.filter { !currentIDs.contains($0.id) }
         let onlyRemovedComponents = !removedComponents.isEmpty && currentIDs.isSubset(of: previousIDs)
-        let fields: [(KeyPath<MealComponentEditorState, String>, WritableKeyPath<MealDraftEditorState, String>, NutritionInputField)] = [
-            (\.calories, \.calories, .mealCalories),
-            (\.proteinGrams, \.protein, .mealMacroGrams),
-            (\.fatGrams, \.fat, .mealMacroGrams),
-            (\.carbsGrams, \.carbs, .mealMacroGrams)
-        ]
-        for (componentField, totalField, rule) in fields {
+        seedUntrackedComponentContributions(in: components)
+        for (componentField, totalField, contributionField, accountedTotalField, rule) in Self.nutritionFieldMappings {
             let oldValues = previousComponents.map {
                 FoodieNumberParser.validatedDouble(from: $0[keyPath: componentField], field: rule)
             }
@@ -423,37 +483,147 @@ struct MealDraftEditorState: Equatable {
             }
             guard structureChanged || oldValues != newValues else { continue }
 
-            if onlyRemovedComponents {
-                let removedValues = removedComponents.compactMap {
-                    FoodieNumberParser.validatedDouble(from: $0[keyPath: componentField], field: rule)
-                }
-                guard removedValues.count == removedComponents.count,
-                      let total = FoodieNumberParser.validatedDouble(from: self[keyPath: totalField], field: rule) else {
+            let values = newValues.compactMap { $0 }
+            let removalNeedsDelta = onlyRemovedComponents || (!removedComponents.isEmpty && values.count != components.count)
+            if removalNeedsDelta {
+                guard let total = FoodieNumberParser.validatedDouble(from: self[keyPath: totalField], field: rule),
+                      var updatedTotal = Self.decimalValue(total) else {
                     continue
                 }
-                let decimalValues = ([total] + removedValues).compactMap {
-                    Decimal(string: $0.foodieEditableNumber, locale: Locale(identifier: "en_US_POSIX"))
+
+                var canApplyDelta = true
+                var updatedContributions = appliedComponentNutrition
+                for (component, value) in zip(components, newValues) {
+                    guard let value else { continue }
+                    guard let previouslyApplied = updatedContributions[component.id]?[keyPath: contributionField] else {
+                        continue
+                    }
+                    guard let currentValue = Self.decimalValue(value),
+                          let previousValue = Self.decimalValue(previouslyApplied) else {
+                        canApplyDelta = false
+                        break
+                    }
+                    updatedTotal += currentValue - previousValue
+                    var contribution = updatedContributions[component.id] ?? MealComponentNutritionContribution(
+                        calories: nil, protein: nil, fat: nil, carbs: nil
+                    )
+                    contribution[keyPath: contributionField] = value
+                    updatedContributions[component.id] = contribution
                 }
-                let updatedTotal: Double
-                if decimalValues.count == removedValues.count + 1 {
-                    let result = decimalValues.dropFirst().reduce(decimalValues[0]) { $0 - $1 }
-                    updatedTotal = NSDecimalNumber(decimal: result).doubleValue
-                } else {
-                    updatedTotal = total - removedValues.reduce(0, +)
+
+                if canApplyDelta {
+                    for removedComponent in removedComponents {
+                        guard var contribution = updatedContributions[removedComponent.id] else { continue }
+                        if let removedValue = contribution[keyPath: contributionField] {
+                            guard let removedDecimal = Self.decimalValue(removedValue) else {
+                                canApplyDelta = false
+                                break
+                            }
+                            updatedTotal -= removedDecimal
+                        }
+                        contribution[keyPath: contributionField] = nil
+                        updatedContributions[removedComponent.id] = contribution
+                    }
                 }
-                guard updatedTotal != total, rule.accepts(updatedTotal) else { continue }
-                self[keyPath: totalField] = updatedTotal.foodieEditableNumber
+
+                guard canApplyDelta else { continue }
+                let updatedValue = NSDecimalNumber(decimal: updatedTotal).doubleValue
+                guard rule.accepts(updatedValue) else { continue }
+                if updatedValue != total {
+                    self[keyPath: totalField] = updatedValue.foodieEditableNumber
+                }
+                lastAccountedNutritionTotals[keyPath: accountedTotalField] = updatedValue
+                appliedComponentNutrition = updatedContributions
                 continue
             }
 
-            let values = newValues.compactMap { $0 }
             guard values.count == components.count else { continue }
-            self[keyPath: totalField] = values.reduce(0, +).foodieEditableNumber
+            let updatedTotal = values.reduce(0, +)
+            self[keyPath: totalField] = updatedTotal.foodieEditableNumber
+            lastAccountedNutritionTotals[keyPath: accountedTotalField] = updatedTotal
+            for (component, value) in zip(components, newValues) {
+                guard let value else { continue }
+                var contribution = appliedComponentNutrition[component.id] ?? MealComponentNutritionContribution(
+                    calories: nil, protein: nil, fat: nil, carbs: nil
+                )
+                contribution[keyPath: contributionField] = value
+                appliedComponentNutrition[component.id] = contribution
+            }
+        }
+
+        for removedComponent in removedComponents {
+            appliedComponentNutrition.removeValue(forKey: removedComponent.id)
         }
     }
 
+    private mutating func accountForManualNutritionTotals(from previousComponents: [MealComponentEditorState]) {
+        for (componentField, totalField, contributionField, accountedTotalField, rule) in Self.nutritionFieldMappings {
+            guard let currentTotal = FoodieNumberParser.validatedDouble(
+                from: self[keyPath: totalField],
+                field: rule
+            ), lastAccountedNutritionTotals[keyPath: accountedTotalField] != currentTotal else {
+                continue
+            }
+
+            for component in previousComponents {
+                if appliedComponentNutrition[component.id] == nil {
+                    appliedComponentNutrition[component.id] = .zero
+                }
+                guard let componentValue = FoodieNumberParser.validatedDouble(
+                    from: component[keyPath: componentField],
+                    field: rule
+                ) else {
+                    continue
+                }
+                var contribution = appliedComponentNutrition[component.id] ?? .zero
+                contribution[keyPath: contributionField] = componentValue
+                appliedComponentNutrition[component.id] = contribution
+            }
+            lastAccountedNutritionTotals[keyPath: accountedTotalField] = currentTotal
+        }
+    }
+
+    private mutating func seedUntrackedComponentContributions(in components: [MealComponentEditorState]) {
+        for component in components where appliedComponentNutrition[component.id] == nil {
+            appliedComponentNutrition[component.id] = .zero
+        }
+    }
+
+    private static func parsedNutritionTotals(
+        calories: String,
+        protein: String,
+        fat: String,
+        carbs: String
+    ) -> MealDraftNutritionTotals {
+        MealDraftNutritionTotals(
+            calories: FoodieNumberParser.validatedDouble(from: calories, field: .mealCalories),
+            protein: FoodieNumberParser.validatedDouble(from: protein, field: .mealMacroGrams),
+            fat: FoodieNumberParser.validatedDouble(from: fat, field: .mealMacroGrams),
+            carbs: FoodieNumberParser.validatedDouble(from: carbs, field: .mealMacroGrams)
+        )
+    }
+
+    private static func componentNutritionContributions(
+        for components: [MealComponentEditorState]
+    ) -> [UUID: MealComponentNutritionContribution] {
+        Dictionary(uniqueKeysWithValues: components.map { component in
+            (component.id, MealComponentNutritionContribution(
+                calories: FoodieNumberParser.validatedDouble(from: component.calories, field: .mealCalories),
+                protein: FoodieNumberParser.validatedDouble(from: component.proteinGrams, field: .mealMacroGrams),
+                fat: FoodieNumberParser.validatedDouble(from: component.fatGrams, field: .mealMacroGrams),
+                carbs: FoodieNumberParser.validatedDouble(from: component.carbsGrams, field: .mealMacroGrams)
+            ))
+        })
+    }
+
+    private static func decimalValue(_ value: Double) -> Decimal? {
+        Decimal(string: value.foodieEditableNumber, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
     func makeDraft() throws -> MealDraft {
-        let componentDrafts = try components.map { try $0.makeDraft() }
+        let componentDrafts = try components.enumerated().map { index, component in
+            try component.makeDraft(componentNumber: index + 1)
+        }
         let calories = try parseOptional(calories, field: "калорий", rule: .mealCalories)
         let protein = try parseOptional(protein, field: "белка", rule: .mealMacroGrams)
         let fat = try parseOptional(fat, field: "жиров", rule: .mealMacroGrams)
@@ -614,9 +784,22 @@ private struct AnyCodingKey: CodingKey {
     }
 }
 
-private func parseOptional(_ text: String, field: String, rule: NutritionInputField) throws -> Double? {
+private func parseOptional(
+    _ text: String,
+    field: String,
+    rule: NutritionInputField,
+    componentNumber: Int? = nil,
+    componentName: String? = nil
+) throws -> Double? {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
+    if FoodieNumberParser.isAmbiguousDecimal(trimmed) {
+        throw MealDraftError.ambiguousNumber(
+            field: field,
+            componentNumber: componentNumber,
+            componentName: componentName
+        )
+    }
     guard let value = FoodieNumberParser.validatedDouble(from: trimmed, field: rule) else {
         throw MealDraftError.invalidNutritionValue(field: field, rule: rule)
     }

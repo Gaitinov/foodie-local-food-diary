@@ -34,8 +34,8 @@ final class HistoryFeatureTests: XCTestCase {
         )
         var previous = MealDetailEditorState(entry: meal)
         var form = previous
-        form.update("Мой обед", for: \.name)
-        form.update("7", for: \.fat)
+        form.update("Мой обед", for: \.name, previousValue: previous.name, currentValue: previous.name)
+        form.update("7", for: \.fat, previousValue: previous.fat, currentValue: previous.fat)
 
         meal.name = "Другой обед"
         meal.calories = 500
@@ -63,8 +63,8 @@ final class HistoryFeatureTests: XCTestCase {
         XCTAssertEqual(form.name, "Мой обед")
         XCTAssertTrue(form.hasConflictingChanges(from: previous, to: latest))
 
-        form.update(latest.name, for: \.name)
-        form.update(latest.fat, for: \.fat)
+        form.update(latest.name, for: \.name, previousValue: previous.name, currentValue: latest.name)
+        form.update(latest.fat, for: \.fat, previousValue: previous.fat, currentValue: latest.fat)
         form.refreshUneditedFields(from: &previous, to: latest)
         XCTAssertFalse(form.hasConflictingChanges(from: previous, to: latest))
     }
@@ -73,7 +73,7 @@ final class HistoryFeatureTests: XCTestCase {
         let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
         var previous = MealDetailEditorState(entry: meal)
         var form = previous
-        form.update("Мой обед", for: \.name)
+        form.update("Мой обед", for: \.name, previousValue: previous.name, currentValue: previous.name)
         meal.calories = 500
         let current = MealDetailEditorState(entry: meal)
 
@@ -88,16 +88,94 @@ final class HistoryFeatureTests: XCTestCase {
         let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
         var previous = MealDetailEditorState(entry: meal)
         var form = previous
-        form.update("300", for: \.calories)
+        form.update("300", for: \.calories, previousValue: previous.calories, currentValue: previous.calories)
         meal.calories = 500
         let current = MealDetailEditorState(entry: meal)
         form.refreshUneditedFields(from: &previous, to: current)
 
-        form.update("200", for: \.calories)
+        form.update("200", for: \.calories, previousValue: previous.calories, currentValue: current.calories)
         form.refreshUneditedFields(from: &previous, to: current)
 
         XCTAssertEqual(form.calories, "200")
         XCTAssertTrue(form.hasConflictingChanges(from: previous, to: current))
+    }
+
+    func testMealDetailKeepsConflictWhileTypingThroughExternalValue() {
+        let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
+        var previous = MealDetailEditorState(entry: meal)
+        var form = previous
+        form.update("300", for: \.calories, previousValue: previous.calories, currentValue: previous.calories)
+
+        meal.calories = 500
+        let current = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: current)
+
+        form.update("5", for: \.calories, previousValue: previous.calories, currentValue: current.calories)
+        form.update("50", for: \.calories, previousValue: previous.calories, currentValue: current.calories)
+        form.update("500", for: \.calories, previousValue: previous.calories, currentValue: current.calories)
+        form.update("5000", for: \.calories, previousValue: previous.calories, currentValue: current.calories)
+        form.refreshUneditedFields(from: &previous, to: current)
+
+        XCTAssertEqual(form.calories, "5000")
+        XCTAssertEqual(previous.calories, "200")
+        XCTAssertTrue(form.hasConflictingChanges(from: previous, to: current))
+    }
+
+    func testMealDetailRefreshesExternalValueAfterLocalEditIsReverted() {
+        let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
+        var previous = MealDetailEditorState(entry: meal)
+        var form = previous
+        form.update("300", for: \.calories, previousValue: previous.calories, currentValue: previous.calories)
+        form.update("200", for: \.calories, previousValue: previous.calories, currentValue: previous.calories)
+
+        meal.calories = 500
+        let current = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: current)
+
+        XCTAssertEqual(form.calories, "500")
+        XCTAssertFalse(form.hasConflictingChanges(from: previous, to: current))
+    }
+
+    func testMealDetailUsesExternalRefreshAsTheBaselineForLaterLocalEdits() {
+        let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
+        var previous = MealDetailEditorState(entry: meal)
+        var form = previous
+
+        meal.calories = 500
+        let firstExternalValue = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: firstExternalValue)
+        form.update("300", for: \.calories, previousValue: previous.calories, currentValue: firstExternalValue.calories)
+        form.update("200", for: \.calories, previousValue: previous.calories, currentValue: firstExternalValue.calories)
+        form.refreshUneditedFields(from: &previous, to: firstExternalValue)
+
+        XCTAssertEqual(form.calories, "200")
+        XCTAssertFalse(form.hasConflictingChanges(from: previous, to: firstExternalValue))
+
+        meal.calories = 600
+        let latest = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: latest)
+
+        XCTAssertEqual(form.calories, "200")
+        XCTAssertTrue(form.hasConflictingChanges(from: previous, to: latest))
+    }
+
+    func testMealDetailStopsTreatingAnEditAsLocalAfterExternalValueMatchesIt() {
+        let meal = MealEntry(name: "Обед", mealType: .lunch, calories: 200)
+        var previous = MealDetailEditorState(entry: meal)
+        var form = previous
+        form.update("300", for: \.calories, previousValue: previous.calories, currentValue: previous.calories)
+
+        meal.calories = 300
+        let matchingExternalValue = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: matchingExternalValue)
+        XCTAssertFalse(form.hasConflictingChanges(from: previous, to: matchingExternalValue))
+
+        meal.calories = 400
+        let latest = MealDetailEditorState(entry: meal)
+        form.refreshUneditedFields(from: &previous, to: latest)
+
+        XCTAssertEqual(form.calories, "400")
+        XCTAssertFalse(form.hasConflictingChanges(from: previous, to: latest))
     }
 
     func testComponentNameAndWeightChangesKeepEditedMealTotals() throws {
@@ -166,6 +244,228 @@ final class HistoryFeatureTests: XCTestCase {
         XCTAssertEqual(form.protein, "15")
         XCTAssertEqual(form.fat, "7")
         XCTAssertEqual(form.carbs, "15")
+    }
+
+    func testRemovingLastComponentPreservesManuallyEditedTotals() throws {
+        let draft = try MealDraft(
+            dishName: "Обед",
+            calories: 100,
+            components: [MealComponentDraft(name: "Рис", calories: 100)]
+        )
+        var form = MealDraftEditorState(draft: draft)
+        form.calories = "150"
+
+        let previousComponents = form.components
+        form.components.removeAll()
+        form.recalculateNutritionIfNeeded(previousComponents: previousComponents)
+
+        XCTAssertTrue(form.components.isEmpty)
+        XCTAssertEqual(form.calories, "150")
+    }
+
+    func testRemovingAComponentAfterInvalidNutritionSubtractsItsLastAppliedValue() throws {
+        let draft = try MealDraft(
+            dishName: "Обед",
+            calories: 300,
+            components: [
+                MealComponentDraft(name: "Компонент A", calories: 200),
+                MealComponentDraft(name: "Компонент B", calories: 100)
+            ]
+        )
+        var form = MealDraftEditorState(draft: draft)
+        let initialComponents = form.components
+        form.components[0].calories = AppLanguage.current == .english ? "1,234" : "not a number"
+        form.recalculateNutritionIfNeeded(previousComponents: initialComponents)
+
+        XCTAssertEqual(form.calories, "300")
+
+        let invalidComponents = form.components
+        form.components.removeFirst()
+        form.recalculateNutritionIfNeeded(previousComponents: invalidComponents)
+
+        XCTAssertEqual(form.calories, "100")
+
+        let savedDraft = try form.makeDraft()
+        XCTAssertEqual(savedDraft.calories, 100)
+        XCTAssertEqual(savedDraft.components.map(\.name), ["Компонент B"])
+    }
+
+    func testRemovingInvalidComponentAccountsForOtherEditsAndManualNutritionTotals() throws {
+        let draft = try MealDraft(
+            dishName: "Обед",
+            calories: 300,
+            proteinGrams: 30,
+            components: [
+                MealComponentDraft(name: "Компонент A", calories: 200, proteinGrams: 20),
+                MealComponentDraft(name: "Компонент B", calories: 100, proteinGrams: 10)
+            ]
+        )
+        var form = MealDraftEditorState(draft: draft)
+        form.calories = "350"
+        form.protein = "35"
+
+        let initialComponents = form.components
+        form.components[0].calories = AppLanguage.current == .english ? "1,234" : "not a number"
+        form.components[0].proteinGrams = "not a number"
+        form.recalculateNutritionIfNeeded(previousComponents: initialComponents)
+
+        let invalidComponents = form.components
+        form.components[1].calories = "200"
+        form.components[1].proteinGrams = "20"
+        form.recalculateNutritionIfNeeded(previousComponents: invalidComponents)
+
+        XCTAssertEqual(form.calories, "350")
+        XCTAssertEqual(form.protein, "35")
+
+        let updatedComponents = form.components
+        form.components.removeFirst()
+        form.recalculateNutritionIfNeeded(previousComponents: updatedComponents)
+
+        XCTAssertEqual(form.calories, "250")
+        XCTAssertEqual(form.protein, "25")
+
+        let savedDraft = try form.makeDraft()
+        XCTAssertEqual(savedDraft.calories, 250)
+        XCTAssertEqual(savedDraft.proteinGrams, 25)
+        XCTAssertEqual(savedDraft.components.map(\.name), ["Компонент B"])
+    }
+
+    func testManualTotalAfterComponentChangeDoesNotReapplyThatComponentDelta() throws {
+        let draft = try MealDraft(
+            dishName: "Обед",
+            calories: 300,
+            proteinGrams: 30,
+            components: [
+                MealComponentDraft(name: "Компонент A", calories: 200, proteinGrams: 20),
+                MealComponentDraft(name: "Компонент B", calories: 100, proteinGrams: 10)
+            ]
+        )
+        var form = MealDraftEditorState(draft: draft)
+
+        let initialComponents = form.components
+        form.components[0].calories = AppLanguage.current == .english ? "1,234" : "not a number"
+        form.components[0].proteinGrams = "not a number"
+        form.recalculateNutritionIfNeeded(previousComponents: initialComponents)
+
+        let beforeAdding = form.components
+        form.components.append(.empty)
+        form.recalculateNutritionIfNeeded(previousComponents: beforeAdding)
+
+        let beforeNaming = form.components
+        form.components[2].name = "Компонент C"
+        form.recalculateNutritionIfNeeded(previousComponents: beforeNaming)
+
+        let beforeCalories = form.components
+        form.components[2].calories = "50"
+        form.recalculateNutritionIfNeeded(previousComponents: beforeCalories)
+
+        let beforeProtein = form.components
+        form.components[2].proteinGrams = "5"
+        form.recalculateNutritionIfNeeded(previousComponents: beforeProtein)
+
+        XCTAssertEqual(form.calories, "300")
+        XCTAssertEqual(form.protein, "30")
+        form.calories = "350"
+        form.protein = "40"
+
+        let beforeRemoval = form.components
+        form.components.removeFirst()
+        form.recalculateNutritionIfNeeded(previousComponents: beforeRemoval)
+
+        XCTAssertEqual(form.calories, "150")
+        XCTAssertEqual(form.protein, "20")
+
+        let savedDraft = try form.makeDraft()
+        XCTAssertEqual(savedDraft.calories, 150)
+        XCTAssertEqual(savedDraft.proteinGrams, 20)
+        XCTAssertEqual(savedDraft.components.map(\.name), ["Компонент B", "Компонент C"])
+        XCTAssertEqual(savedDraft.components[1].calories, 50)
+        XCTAssertEqual(savedDraft.components[1].proteinGrams, 5)
+    }
+
+    func testRetypingEquivalentTotalsDoesNotAdoptDeferredComponentValues() throws {
+        let draft = try MealDraft(
+            dishName: "Обед",
+            calories: 300,
+            proteinGrams: 30,
+            components: [
+                MealComponentDraft(name: "Компонент A", calories: 200, proteinGrams: 20),
+                MealComponentDraft(name: "Компонент B", calories: 100, proteinGrams: 10)
+            ]
+        )
+        var form = MealDraftEditorState(draft: draft)
+
+        let initialComponents = form.components
+        form.components[0].calories = AppLanguage.current == .english ? "1,234" : "not a number"
+        form.components[0].proteinGrams = "not a number"
+        form.recalculateNutritionIfNeeded(previousComponents: initialComponents)
+
+        let beforeAdding = form.components
+        form.components.append(.empty)
+        form.recalculateNutritionIfNeeded(previousComponents: beforeAdding)
+
+        let beforeNaming = form.components
+        form.components[2].name = "Компонент C"
+        form.recalculateNutritionIfNeeded(previousComponents: beforeNaming)
+
+        let beforeCalories = form.components
+        form.components[2].calories = "50"
+        form.recalculateNutritionIfNeeded(previousComponents: beforeCalories)
+
+        let beforeProtein = form.components
+        form.components[2].proteinGrams = "5"
+        form.recalculateNutritionIfNeeded(previousComponents: beforeProtein)
+
+        XCTAssertEqual(form.calories, "300")
+        XCTAssertEqual(form.protein, "30")
+        for value in ["", "3", "30", "300", "300.", "300.0"] {
+            form.calories = value
+        }
+        for value in ["", "3", "30", "30.", "30.0"] {
+            form.protein = value
+        }
+        XCTAssertEqual(form.calories, "300.0")
+        XCTAssertEqual(form.protein, "30.0")
+
+        let beforeRemoval = form.components
+        form.components.removeFirst()
+        form.recalculateNutritionIfNeeded(previousComponents: beforeRemoval)
+
+        XCTAssertEqual(form.calories, "150")
+        XCTAssertEqual(form.protein, "15")
+
+        let savedDraft = try form.makeDraft()
+        XCTAssertEqual(savedDraft.calories, 150)
+        XCTAssertEqual(savedDraft.proteinGrams, 15)
+        XCTAssertEqual(savedDraft.components.map(\.name), ["Компонент B", "Компонент C"])
+        XCTAssertEqual(savedDraft.components[1].calories, 50)
+        XCTAssertEqual(savedDraft.components[1].proteinGrams, 5)
+    }
+
+    func testRemovingKnownComponentDoesNotTreatUnknownRemainingNutritionAsZero() throws {
+        let draft = try MealDraft(
+            dishName: "Обед",
+            calories: 300,
+            components: [
+                MealComponentDraft(name: "Компонент A", calories: 200),
+                MealComponentDraft(name: "Компонент B")
+            ]
+        )
+        var form = MealDraftEditorState(draft: draft)
+        let initialComponents = form.components
+        form.components[0].calories = AppLanguage.current == .english ? "1,234" : "not a number"
+        form.recalculateNutritionIfNeeded(previousComponents: initialComponents)
+
+        let invalidComponents = form.components
+        form.components[1].calories = "100"
+        form.recalculateNutritionIfNeeded(previousComponents: invalidComponents)
+
+        let updatedComponents = form.components
+        form.components.removeFirst()
+        form.recalculateNutritionIfNeeded(previousComponents: updatedComponents)
+
+        XCTAssertEqual(form.calories, "100")
+        XCTAssertEqual(try form.makeDraft().components.first?.calories, 100)
     }
 
     func testDiaryFollowsTheNewDayOnlyWhenShowingThePreviousToday() throws {
@@ -435,6 +735,9 @@ final class HistoryFeatureTests: XCTestCase {
         XCTAssertEqual(copied.aiProvider, source.aiProvider)
         XCTAssertEqual(copied.notes, source.notes)
         XCTAssertNil(copied.imageLocalPath)
+        XCTAssertTrue(transfer.containsSavedPhotos)
+        source.imageLocalPath = nil
+        XCTAssertTrue(transfer.containsSavedPhotos)
         XCTAssertEqual(copied.components.count, 1)
         XCTAssertNotEqual(copied.components[0].id, source.components[0].id)
         XCTAssertEqual(copied.components[0].name, source.components[0].name)
@@ -449,9 +752,15 @@ final class HistoryFeatureTests: XCTestCase {
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let sourceDate = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 1)))
         let source = MealEntry(consumedAt: sourceDate, name: "Салат", mealType: .lunch, calories: 250)
-        let transfer = DayMealTransfer(entries: [source], sourceDate: sourceDate, calendar: calendar)
+        let otherDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: sourceDate))
+        let otherDayPhoto = MealEntry(
+            consumedAt: otherDate, name: "Фото", mealType: .lunch, calories: 100,
+            imageLocalPath: "MealPhotos/other.jpg"
+        )
+        let transfer = DayMealTransfer(entries: [source, otherDayPhoto], sourceDate: sourceDate, calendar: calendar)
         let empty = DayMealTransfer(entries: [], sourceDate: sourceDate, calendar: calendar)
 
+        XCTAssertFalse(transfer.containsSavedPhotos)
         XCTAssertTrue(transfer.entries(on: sourceDate, calendar: calendar).isEmpty)
         XCTAssertTrue(empty.entries(on: try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: sourceDate)), calendar: calendar).isEmpty)
     }

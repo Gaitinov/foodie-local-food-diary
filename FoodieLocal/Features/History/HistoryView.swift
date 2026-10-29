@@ -1,10 +1,13 @@
+import Combine
 import SwiftData
 import SwiftUI
 
 struct HistoryView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \MealEntry.consumedAt, order: .reverse) private var entries: [MealEntry]
     @Query private var goals: [DailyGoals]
     @State private var selectedDate = Date.now
+    @State private var today = Date.now.foodieStartOfDay
 
     private var selectedEntries: [MealEntry] {
         entries.filter { $0.consumedAt.foodieIsSameDay(as: selectedDate) }
@@ -31,6 +34,17 @@ struct HistoryView: View {
                 .navigationTitle("История")
 #endif
         }
+        .onAppear { updateToday() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { updateToday() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            updateToday()
+        }
+    }
+
+    private func updateToday() {
+        today = Date.now.foodieStartOfDay
     }
 
 #if os(macOS)
@@ -41,7 +55,8 @@ struct HistoryView: View {
                 HistoryCalendarView(
                     selectedDate: $selectedDate,
                     entries: entries,
-                    calorieGoal: dailyGoals.calories
+                    calorieGoal: dailyGoals.calories,
+                    today: today
                 )
                 .frame(width: 358, alignment: .leading)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -96,7 +111,7 @@ struct HistoryView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Последние 7 дней")
                         .font(.headline)
-                    SevenDayAverages(entries: entries, calendar: .autoupdatingCurrent)
+                    SevenDayAverages(entries: entries, calendar: .autoupdatingCurrent, today: today)
                 }
                 .padding(16)
                 .frame(width: 358, alignment: .leading)
@@ -119,7 +134,8 @@ struct HistoryView: View {
                 HistoryCalendarView(
                     selectedDate: $selectedDate,
                     entries: entries,
-                    calorieGoal: dailyGoals.calories
+                    calorieGoal: dailyGoals.calories,
+                    today: today
                 )
                 .accessibilityLabel(AppLocalization.string("Календарь калорий"))
             }
@@ -168,7 +184,7 @@ struct HistoryView: View {
             }
 
             Section("Последние 7 дней") {
-                SevenDayAverages(entries: entries, calendar: .autoupdatingCurrent)
+                SevenDayAverages(entries: entries, calendar: .autoupdatingCurrent, today: today)
             }
         }
 #if os(iOS)
@@ -182,10 +198,11 @@ struct HistoryView: View {
 private struct SevenDayAverages: View {
     let entries: [MealEntry]
     let calendar: Calendar
+    let today: Date
 
     private var average: NutritionValues {
         let days = (0..<7).map { offset in
-            calendar.date(byAdding: .day, value: -offset, to: Date.now) ?? Date.now
+            calendar.date(byAdding: .day, value: -offset, to: today) ?? today
         }
         let totals = days.map { day in
             NutritionCalculator.total(for: entries.filter { $0.consumedAt.foodieIsSameDay(as: day) })

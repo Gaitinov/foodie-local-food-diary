@@ -5,6 +5,10 @@ struct DayMealTransfer: Equatable {
     let sourceDate: Date
     let meals: [CopiedMeal]
 
+    var containsSavedPhotos: Bool {
+        meals.contains(where: { $0.hasSavedPhoto })
+    }
+
     init(entries: [MealEntry], sourceDate: Date, calendar: Calendar = .autoupdatingCurrent) {
         self.sourceDate = calendar.startOfDay(for: sourceDate)
         self.meals = entries
@@ -36,6 +40,7 @@ struct CopiedMeal: Equatable {
     let source: EntrySource
     let aiConfidence: AIConfidence?
     let aiProvider: String?
+    let hasSavedPhoto: Bool
     let notes: String
     let components: [CopiedFoodComponent]
 
@@ -51,6 +56,7 @@ struct CopiedMeal: Equatable {
         source = entry.source
         aiConfidence = entry.aiConfidence
         aiProvider = entry.aiProvider
+        hasSavedPhoto = entry.imageLocalPath != nil
         notes = entry.notes
         components = entry.components.map(CopiedFoodComponent.init)
     }

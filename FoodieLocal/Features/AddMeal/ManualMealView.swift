@@ -124,13 +124,18 @@ struct ManualMealView: View {
                 nutritionField("Углеводы", text: $carbs, unit: "г")
             }
 
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let validationMessage {
-                Section {
-                    Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                        .accessibilityAddTraits(.isStaticText)
-                        .accessibilityFocused($isValidationFocused)
-                }
+                Label(validationMessage, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityFocused($isValidationFocused)
+                    .padding()
+                    .background(.thinMaterial)
             }
         }
         .navigationTitle("Вручную")
@@ -149,19 +154,44 @@ struct ManualMealView: View {
 #endif
         .onChange(of: name) { _, value in updateNameValidation(value) }
         .onChange(of: weight) { _, value in
-            clearValidationIfCorrected(.weight, isValid: isValidOptionalValue(value, rule: .portionWeight))
+            updateNumericValidation(
+                .weight,
+                text: value,
+                isValid: isValidOptionalValue(value, rule: .portionWeight),
+                invalidMessage: AppLocalization.invalidValue(field: "веса", rule: .portionWeight)
+            )
         }
         .onChange(of: calories) { _, value in
-            clearValidationIfCorrected(.calories, isValid: FoodieNumberParser.validatedDouble(from: value, field: .mealCalories) != nil)
+            updateNumericValidation(
+                .calories,
+                text: value,
+                isValid: FoodieNumberParser.validatedDouble(from: value, field: .mealCalories) != nil,
+                invalidMessage: AppLocalization.invalidValue(field: "калорий", rule: .mealCalories)
+            )
         }
         .onChange(of: protein) { _, value in
-            clearValidationIfCorrected(.protein, isValid: isValidOptionalValue(value, rule: .mealMacroGrams))
+            updateNumericValidation(
+                .protein,
+                text: value,
+                isValid: isValidOptionalValue(value, rule: .mealMacroGrams),
+                invalidMessage: AppLocalization.invalidValue(field: "белка", rule: .mealMacroGrams)
+            )
         }
         .onChange(of: fat) { _, value in
-            clearValidationIfCorrected(.fat, isValid: isValidOptionalValue(value, rule: .mealMacroGrams))
+            updateNumericValidation(
+                .fat,
+                text: value,
+                isValid: isValidOptionalValue(value, rule: .mealMacroGrams),
+                invalidMessage: AppLocalization.invalidValue(field: "жиров", rule: .mealMacroGrams)
+            )
         }
         .onChange(of: carbs) { _, value in
-            clearValidationIfCorrected(.carbs, isValid: isValidOptionalValue(value, rule: .mealMacroGrams))
+            updateNumericValidation(
+                .carbs,
+                text: value,
+                isValid: isValidOptionalValue(value, rule: .mealMacroGrams),
+                invalidMessage: AppLocalization.invalidValue(field: "углеводов", rule: .mealMacroGrams)
+            )
         }
         .alert("Запись сохранена", isPresented: $isSaveConfirmationPresented) {
             Button("Готово") {
@@ -301,7 +331,10 @@ struct ManualMealView: View {
         validationField: ValidationField
     ) -> Double? {
         guard let value = FoodieNumberParser.validatedDouble(from: text, field: rule) else {
-            setValidation(AppLocalization.invalidValue(field: field, rule: rule), for: validationField)
+            let message = FoodieNumberParser.isAmbiguousDecimal(text)
+                ? AppLocalization.ambiguousNumber
+                : AppLocalization.invalidValue(field: field, rule: rule)
+            setValidation(message, for: validationField)
             return nil
         }
         return value
@@ -353,9 +386,20 @@ struct ManualMealView: View {
         }
     }
 
-    private func clearValidationIfCorrected(_ field: ValidationField, isValid: Bool) {
-        guard validationField == field, isValid else { return }
-        clearValidation()
+    private func updateNumericValidation(
+        _ field: ValidationField,
+        text: String,
+        isValid: Bool,
+        invalidMessage: String
+    ) {
+        guard validationField == field else { return }
+        if FoodieNumberParser.isAmbiguousDecimal(text) {
+            validationMessage = AppLocalization.ambiguousNumber
+        } else if isValid {
+            clearValidation()
+        } else {
+            validationMessage = invalidMessage
+        }
     }
 
     private func clearValidation() {

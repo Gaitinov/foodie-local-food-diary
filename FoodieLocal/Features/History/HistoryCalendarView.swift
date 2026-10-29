@@ -7,6 +7,7 @@ struct HistoryCalendarView: View {
 
     let entries: [MealEntry]
     let calorieGoal: Double
+    let today: Date
 
     private let calendar = Calendar.autoupdatingCurrent
 
@@ -130,7 +131,7 @@ struct HistoryCalendarView: View {
         let calories = NutritionCalculator.total(for: dayEntries).calories
         let calorieText = dayEntries.isEmpty ? "—" : calories.foodieWholeNumber
         let isSelected = calendar.isDate(date, inSameDayAs: selectedDate)
-        let isToday = calendar.isDateInToday(date)
+        let isToday = calendar.isDate(date, inSameDayAs: today)
 
         return Button {
             selectedDate = date

@@ -168,6 +168,7 @@ enum FavoriteFoodValidationError: Error, Equatable, LocalizedError {
     case invalidFat
     case invalidCarbs
     case invalidPortion
+    case ambiguousNumber
     case portionNutritionTooLarge
 
     var errorDescription: String? {
@@ -185,6 +186,8 @@ enum FavoriteFoodValidationError: Error, Equatable, LocalizedError {
             key = "Проверьте углеводы на 100 г: введите число от 0 до 1 000."
         case .invalidPortion:
             key = "Укажите порцию больше 0 г и не больше 10 000 г."
+        case .ambiguousNumber:
+            return AppLocalization.ambiguousNumber
         case .portionNutritionTooLarge:
             key = "Для этой порции пищевая ценность выходит за допустимый диапазон. Уменьшите порцию или значения на 100 г."
         }

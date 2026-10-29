@@ -71,6 +71,7 @@
 "Перенос дня" = "Copy day";
 "Скопировано: %@ · %@" = "Copied: %@ · %@";
 "Добавить %@ за %@? Существующие записи сохранятся." = "Add %@ for %@? Existing entries will stay.";
+"Сохранённые фотографии не будут скопированы." = "Saved photos will not be copied.";
 "Скопировано: %@." = "Copied: %@.";
 "Добавлено в дневник: %@." = "Added to the diary: %@.";
 "запись" = "entry";
@@ -171,6 +172,10 @@
 "Проверьте значение %@: оно должно быть неотрицательным и меньше %@." = "Check %@: enter a non-negative number below %@.";
 "Проверьте значение %@: оно должно быть от 0 до %@." = "Check %@: enter a number from 0 through %@.";
 "Проверьте значение %@: оно должно быть конечным, неотрицательным числом в допустимом диапазоне." = "Check %@: enter a finite, non-negative number within the allowed range.";
+"Неоднозначное число. Например: 1.234 или 1,2340 — дробь; 1234 — целое." = "Ambiguous number. For example, 1.234 or 1,2340 is a decimal; 1234 is a whole number.";
+"В итоговом блюде неоднозначно записано число в поле «%@». Например: 1.234 или 1,2340 — дробь; 1234 — целое." = "The number in the meal’s “%@” field is ambiguous. For example, 1.234 or 1,2340 is a decimal; 1234 is a whole number.";
+"В компоненте №%ld неоднозначно записано число в поле «%@». Например: 1.234 или 1,2340 — дробь; 1234 — целое." = "The number in component #%ld’s “%@” field is ambiguous. For example, 1.234 or 1,2340 is a decimal; 1234 is a whole number.";
+"В компоненте №%ld «%@» неоднозначно указано число в поле «%@». Например: 1.234 или 1,2340 — дробь; 1234 — целое." = "In component #%ld (“%@”), the number in the “%@” field is ambiguous. For example, 1.234 or 1,2340 is a decimal; 1234 is a whole number.";
 "Введите название блюда." = "Enter a meal name.";
 "Не удалось сохранить запись. Попробуйте ещё раз." = "The entry could not be saved. Try again.";
 "1. Фото" = "1. Photo";

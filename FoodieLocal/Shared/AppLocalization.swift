@@ -37,6 +37,40 @@ enum AppLocalization {
         )
     }
 
+    static var ambiguousNumber: String {
+        string("Неоднозначное число. Например: 1.234 или 1,2340 — дробь; 1234 — целое.")
+    }
+
+    static func ambiguousNumber(
+        field: String,
+        componentNumber: Int?,
+        componentName: String? = nil
+    ) -> String {
+        if let componentNumber {
+            let localizedFieldName = localizedField(field)
+            let trimmedComponentName = componentName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let trimmedComponentName, !trimmedComponentName.isEmpty {
+                return format(
+                    "В компоненте №%ld «%@» неоднозначно указано число в поле «%@». Например: 1.234 или 1,2340 — дробь; 1234 — целое.",
+                    componentNumber,
+                    trimmedComponentName,
+                    localizedFieldName
+                )
+            }
+
+            return format(
+                "В компоненте №%ld неоднозначно записано число в поле «%@». Например: 1.234 или 1,2340 — дробь; 1234 — целое.",
+                componentNumber,
+                localizedFieldName
+            )
+        }
+
+        return format(
+            "В итоговом блюде неоднозначно записано число в поле «%@». Например: 1.234 или 1,2340 — дробь; 1234 — целое.",
+            localizedField(field)
+        )
+    }
+
     static func invalidValue(field: String, rule: NutritionInputField) -> String {
         let formatter = NumberFormatter()
         formatter.locale = AppLanguage.current.locale

@@ -50,13 +50,52 @@ final class NumberParsingTests: XCTestCase {
         XCTAssertEqual(value, 12.5, accuracy: 0.0001)
     }
 
-    func testParserUsesLocaleToDisambiguateDecimalAndGroupedNumbers() {
-        XCTAssertEqual(FoodieNumberParser.double(from: "1,000", language: .english), 1_000)
+    func testParserUsesLanguageForDecimalAndExplicitlyGroupedNumbers() {
+        XCTAssertEqual(FoodieNumberParser.double(from: "1234", language: .english), 1_234)
+        XCTAssertNil(FoodieNumberParser.double(from: "1,000", language: .english))
         XCTAssertEqual(FoodieNumberParser.double(from: "1,5", language: .english), 1.5)
         XCTAssertEqual(FoodieNumberParser.double(from: "1,000", language: .russian), 1)
         XCTAssertEqual(FoodieNumberParser.double(from: "1.234", language: .russian), 1.234)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1.234", language: .english), 1.234)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,2340", language: .english), 1.234)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,234.0", language: .english), 1_234)
         XCTAssertEqual(FoodieNumberParser.double(from: "1,234.5", language: .english), 1_234.5)
         XCTAssertEqual(FoodieNumberParser.double(from: "1.234,5", language: .russian), 1_234.5)
+    }
+
+    func testParserRejectsAmbiguousSingleCommaNumbersInEnglish() {
+        for text in ["1,234", "1,000", "+12,345"] {
+            XCTAssertTrue(FoodieNumberParser.isAmbiguousDecimal(text, language: .english))
+            XCTAssertNil(FoodieNumberParser.double(from: text, language: .english))
+        }
+
+        XCTAssertFalse(FoodieNumberParser.isAmbiguousDecimal("1,234", language: .russian))
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,234", language: .russian), 1.234)
+        XCTAssertFalse(FoodieNumberParser.isAmbiguousDecimal("1000,123", language: .english))
+        XCTAssertEqual(FoodieNumberParser.double(from: "1000,123", language: .english), 1000.123)
+    }
+
+    func testParserAcceptsMultipleValidGroupingSeparators() {
+        XCTAssertEqual(FoodieNumberParser.double(from: "1,000,000", language: .english), 1_000_000)
+        XCTAssertEqual(FoodieNumberParser.double(from: "1.000.000", language: .russian), 1_000_000)
+    }
+
+    func testParserAcceptsCommaFractionWithoutChangingEnglishGrouping() {
+        XCTAssertEqual(FoodieNumberParser.double(from: "0,12", language: .english), 0.12)
+        XCTAssertEqual(FoodieNumberParser.double(from: "0,125", language: .english), 0.125)
+        XCTAssertEqual(FoodieNumberParser.double(from: "00,125", language: .english), 0.125)
+        XCTAssertEqual(FoodieNumberParser.double(from: "+0,125", language: .english), 0.125)
+        XCTAssertEqual(FoodieNumberParser.double(from: "0.125", language: .english), 0.125)
+        XCTAssertEqual(FoodieNumberParser.double(from: "0,125", language: .russian), 0.125)
+        XCTAssertEqual(FoodieNumberParser.double(from: "0.125", language: .russian), 0.125)
+        XCTAssertFalse(FoodieNumberParser.isAmbiguousDecimal("0,125", language: .english))
+        XCTAssertFalse(FoodieNumberParser.isAmbiguousDecimal("1,234.0", language: .english))
+        XCTAssertFalse(FoodieNumberParser.isAmbiguousDecimal("1,234,567", language: .english))
+    }
+
+    func testParserRejectsRepeatedDecimalSeparators() {
+        XCTAssertNil(FoodieNumberParser.double(from: "1.2.3", language: .english))
+        XCTAssertNil(FoodieNumberParser.double(from: "1,2,3", language: .russian))
     }
 
     func testParserRejectsMalformedGroupedNumbers() {
@@ -695,6 +734,41 @@ final class MealDraftEditorTests: XCTestCase {
                 error.localizedDescription,
                 AppLocalization.invalidValue(field: "жиров компонента", rule: .mealMacroGrams)
             )
+        }
+    }
+
+    func testAmbiguousNumbersIdentifyTheMealFieldAndComponent() throws {
+        guard AppLanguage.current == .english else {
+            throw XCTSkip("Ambiguous comma input is rejected in the English interface")
+        }
+
+        let draft = try MealDraft(
+            dishName: "Обед",
+            calories: 300,
+            components: [MealComponentDraft(name: "Рис"), MealComponentDraft(name: "Соус")]
+        )
+        var editor = MealDraftEditorState(draft: draft)
+        editor.components[1].calories = "1,234"
+
+        XCTAssertThrowsError(try editor.makeDraft()) { error in
+            XCTAssertEqual(
+                error as? MealDraftError,
+                .ambiguousNumber(field: "калорий компонента", componentNumber: 2, componentName: "Соус")
+            )
+            XCTAssertTrue(error.localizedDescription.contains("Соус"))
+            XCTAssertTrue(error.localizedDescription.contains("#2") || error.localizedDescription.contains("№2"))
+            XCTAssertTrue(error.localizedDescription.contains(AppLocalization.localizedField("калорий компонента")))
+        }
+
+        editor.components[1].calories = "1234"
+        editor.calories = "1,234"
+
+        XCTAssertThrowsError(try editor.makeDraft()) { error in
+            XCTAssertEqual(
+                error as? MealDraftError,
+                .ambiguousNumber(field: "калорий", componentNumber: nil, componentName: nil)
+            )
+            XCTAssertTrue(error.localizedDescription.contains(AppLocalization.localizedField("калорий")))
         }
     }
 

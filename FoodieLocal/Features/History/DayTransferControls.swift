@@ -70,10 +70,14 @@ struct DayTransferControls: View {
             Button(AppLocalization.string("Отмена"), role: .cancel) { }
         } message: {
             if let transfer {
-                Text(AppLocalization.dayTransferPastePrompt(
+                let prompt = AppLocalization.dayTransferPastePrompt(
                     count: transfer.meals.count,
                     date: selectedDate.foodieShortDate
-                ))
+                )
+                let message = transfer.containsSavedPhotos
+                    ? "\(prompt)\n\n\(AppLocalization.string("Сохранённые фотографии не будут скопированы."))"
+                    : prompt
+                Text(message)
             }
         }
         .alert(
