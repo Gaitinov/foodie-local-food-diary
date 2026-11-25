@@ -9,6 +9,7 @@ struct ManualMealView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
+    let onManualMealCreated: ((MealEntry) -> Void)?
     let onSaved: () -> Void
 
     @State private var name = ""
@@ -24,8 +25,43 @@ struct ManualMealView: View {
     @AccessibilityFocusState(for: .voiceOver) private var isValidationFocused: Bool
     @State private var isSaveConfirmationPresented = false
 
-    init(targetDate: Date = .now, onSaved: @escaping () -> Void = {}) {
+    private var canSave: Bool {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty,
+              trimmedName.count <= NutritionInputLimits.maximumNameLength,
+              FoodieNumberParser.validatedDouble(from: calories, field: .mealCalories) != nil,
+              isValidOptionalValue(weight, rule: .portionWeight),
+              isValidOptionalValue(protein, rule: .mealMacroGrams),
+              isValidOptionalValue(fat, rule: .mealMacroGrams),
+              isValidOptionalValue(carbs, rule: .mealMacroGrams) else {
+            return false
+        }
+        return !isSaveConfirmationPresented
+    }
+
+    init(
+        targetDate: Date = .now,
+        initialName: String = "",
+        initialWeight: String = "",
+        initialCalories: String = "",
+        initialProtein: String = "",
+        initialFat: String = "",
+        initialCarbs: String = "",
+        initialMealType: MealType = .lunch,
+        initialValidationMessage: String? = nil,
+        onManualMealCreated: ((MealEntry) -> Void)? = nil,
+        onSaved: @escaping () -> Void = {}
+    ) {
         _consumedAt = State(initialValue: targetDate.foodieSettingTime(of: .now))
+        _name = State(initialValue: initialName)
+        _weight = State(initialValue: initialWeight)
+        _calories = State(initialValue: initialCalories)
+        _protein = State(initialValue: initialProtein)
+        _fat = State(initialValue: initialFat)
+        _carbs = State(initialValue: initialCarbs)
+        _mealType = State(initialValue: initialMealType)
+        _validationMessage = State(initialValue: initialValidationMessage)
+        self.onManualMealCreated = onManualMealCreated
         self.onSaved = onSaved
     }
 
@@ -86,6 +122,7 @@ struct ManualMealView: View {
                     MobileMacPrimaryButton(title: "Сохранить") {
                         save()
                     }
+                    .disabled(!canSave)
                     .accessibilityIdentifier("manual-meal.save")
                 }
                 .padding(.horizontal, 16)
@@ -149,6 +186,7 @@ struct ManualMealView: View {
                     save()
                 }
                 .fontWeight(.semibold)
+                .disabled(!canSave)
             }
         }
 #endif
@@ -267,6 +305,7 @@ struct ManualMealView: View {
 #endif
 
     private func save() {
+        guard !isSaveConfirmationPresented else { return }
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
             setValidation(AppLocalization.string("Введите название блюда."), for: .name)
@@ -313,6 +352,12 @@ struct ManualMealView: View {
             source: .manual,
             components: [component]
         )
+
+        if Week11Mode.isEnabled, let onManualMealCreated {
+            onManualMealCreated(meal)
+            isSaveConfirmationPresented = true
+            return
+        }
 
         modelContext.insert(meal)
         do {

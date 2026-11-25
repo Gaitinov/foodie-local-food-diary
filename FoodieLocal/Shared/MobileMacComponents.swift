@@ -266,6 +266,7 @@ struct MobileMacMealTypePicker: View {
 }
 
 struct MobileMacPrimaryButton: View {
+    @Environment(\.isEnabled) private var isEnabled
     let title: String
     let action: () -> Void
 
@@ -273,10 +274,13 @@ struct MobileMacPrimaryButton: View {
         Button(action: action) {
             Text(AppLocalization.string(title))
                 .font(.headline)
-                .foregroundStyle(.black)
+                .foregroundStyle(isEnabled ? .black : .secondary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
-                .background(.orange, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(
+                    isEnabled ? Color.orange : Color.gray.opacity(0.25),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(AppLocalization.string(title))

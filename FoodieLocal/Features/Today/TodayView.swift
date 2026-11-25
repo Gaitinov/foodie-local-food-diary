@@ -12,13 +12,24 @@ struct TodayView: View {
     @Query private var goals: [DailyGoals]
     @State private var selectedDate = Date.now.foodieStartOfDay
     @State private var observedToday = Date.now.foodieStartOfDay
+    @State private var week11Meals: [MealEntry]
     @State private var isAddMealPresented = false
     @State private var deletionMessage: String?
     @State private var mealToDelete: MealEntry?
     @State private var isDeleteConfirmationPresented = false
 
+    init(initialWeek11Meals: [MealEntry] = []) {
+        _week11Meals = State(initialValue: initialWeek11Meals)
+    }
+
     private var selectedDayEntries: [MealEntry] {
-        entries.filter { $0.consumedAt.foodieIsSameDay(as: selectedDate) }
+        let persisted = entries.filter { $0.consumedAt.foodieIsSameDay(as: selectedDate) }
+        guard Week11Mode.isEnabled else { return persisted }
+        let persistedIDs = Set(persisted.map(\.id))
+        let temporary = week11Meals.filter {
+            !persistedIDs.contains($0.id) && $0.consumedAt.foodieIsSameDay(as: selectedDate)
+        }
+        return (temporary + persisted).sorted { $0.consumedAt > $1.consumedAt }
     }
 
     private var isShowingToday: Bool {
@@ -76,7 +87,9 @@ struct TodayView: View {
                 .padding(.bottom, 18)
             }
             .sheet(isPresented: $isAddMealPresented) {
-                AddMealSheet(targetDate: selectedDate)
+                AddMealSheet(targetDate: selectedDate) { meal in
+                    week11Meals.append(meal)
+                }
             }
         }
         .onAppear { updateToday() }
@@ -133,7 +146,10 @@ struct TodayView: View {
                                 MealSection(
                                     mealType: mealType,
                                     entries: selectedDayEntries.filter { $0.mealType == mealType },
-                                    onDelete: requestDeletion
+                                    onDelete: requestDeletion,
+                                    onEntryDeleted: { meal in
+                                        week11Meals.removeAll { $0.id == meal.id }
+                                    }
                                 )
                             }
                         }
@@ -228,6 +244,10 @@ struct TodayView: View {
     }
 
     private func delete(_ meal: MealEntry) {
+        if Week11Mode.isEnabled {
+            week11Meals.removeAll { $0.id == meal.id }
+            guard meal.modelContext != nil else { return }
+        }
         do {
             if try MealEntryDeletion.delete(meal, in: modelContext) == .deletedButPhotoCleanupFailed {
                 deletionMessage = AppLocalization.string("Запись удалена, но сохранённую фотографию не удалось удалить.")
@@ -242,6 +262,7 @@ private struct MealSection: View {
     let mealType: MealType
     let entries: [MealEntry]
     let onDelete: (MealEntry) -> Void
+    let onEntryDeleted: (MealEntry) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -258,7 +279,7 @@ private struct MealSection: View {
                     ForEach(entries) { meal in
                         HStack(spacing: 8) {
                             NavigationLink {
-                                MealDetailView(entry: meal)
+                                MealDetailView(entry: meal, onDeleted: { onEntryDeleted(meal) })
                             } label: {
                                 MealRowView(meal: meal)
                             }

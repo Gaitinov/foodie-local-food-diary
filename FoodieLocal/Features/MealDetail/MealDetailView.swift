@@ -110,6 +110,7 @@ struct MealDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     let entry: MealEntry
+    let onDeleted: (() -> Void)?
     @State private var form: MealDetailEditorState
     @State private var loadedForm: MealDetailEditorState
     @State private var validationMessage: String?
@@ -125,8 +126,9 @@ struct MealDetailView: View {
     @State private var storedPhotoUnavailable = false
     @State private var didLoadStoredPhoto = false
 
-    init(entry: MealEntry) {
+    init(entry: MealEntry, onDeleted: (() -> Void)? = nil) {
         self.entry = entry
+        self.onDeleted = onDeleted
         let initialForm = MealDetailEditorState(entry: entry)
         _form = State(initialValue: initialForm)
         _loadedForm = State(initialValue: initialForm)
@@ -779,11 +781,18 @@ struct MealDetailView: View {
     }
 
     private func deleteEntry() {
+        if entry.modelContext == nil {
+            onDeleted?()
+            dismiss()
+            return
+        }
         do {
             switch try MealEntryDeletion.delete(entry, in: modelContext) {
             case .deleted:
+                onDeleted?()
                 dismiss()
             case .deletedButPhotoCleanupFailed:
+                onDeleted?()
                 deletionMessage = AppLocalization.string("Запись удалена, но сохранённую фотографию не удалось удалить.")
                 dismissAfterDeletionMessage = true
             }

@@ -4,9 +4,14 @@ struct AddMealSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let targetDate: Date
+    let onManualMealCreated: ((MealEntry) -> Void)?
 
-    init(targetDate: Date = .now) {
+    init(
+        targetDate: Date = .now,
+        onManualMealCreated: ((MealEntry) -> Void)? = nil
+    ) {
         self.targetDate = targetDate
+        self.onManualMealCreated = onManualMealCreated
     }
 
     var body: some View {
@@ -70,7 +75,10 @@ struct AddMealSheet: View {
                             .accessibilityIdentifier("add-meal.description")
 
                             NavigationLink {
-                                ManualMealView(targetDate: targetDate) {
+                                ManualMealView(
+                                    targetDate: targetDate,
+                                    onManualMealCreated: onManualMealCreated
+                                ) {
                                     dismiss()
                                 }
                             } label: {

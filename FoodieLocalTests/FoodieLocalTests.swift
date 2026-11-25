@@ -1167,3 +1167,339 @@ private final class RecordingHTTPTransport: AIHTTPTransport {
         return (data, response)
     }
 }
+
+#if os(macOS)
+import AppKit
+import SwiftUI
+
+@MainActor
+final class ScreenshotGeneratorTests: XCTestCase {
+    func testGenerateWeek10Screenshots() throws {
+        let outputDir = URL(fileURLWithPath: "/Users/shorek/Study/swift_project_food/FoodieLocal_Week10_Screenshots")
+        try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+
+        let schema = Schema([
+            MealEntry.self,
+            FoodComponent.self,
+            DailyGoals.self
+        ])
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let context = container.mainContext
+        context.insert(DailyGoals())
+
+        let today = Date.now
+        let calendar = Calendar.current
+        let meal1 = MealEntry(
+            consumedAt: calendar.date(bySettingHour: 9, minute: 0, second: 0, of: today) ?? today,
+            name: "Омлет с овощами",
+            mealType: .breakfast,
+            calories: 420,
+            protein: 28,
+            fat: 25,
+            carbs: 18,
+            estimatedWeight: 280,
+            source: .manual,
+            components: [FoodComponent(name: "Омлет с овощами", estimatedGrams: 280, calories: 420, protein: 28, fat: 25, carbs: 18)]
+        )
+        let meal2 = MealEntry(
+            consumedAt: calendar.date(bySettingHour: 13, minute: 30, second: 0, of: today) ?? today,
+            name: "Курица с рисом",
+            mealType: .lunch,
+            calories: 670,
+            protein: 48,
+            fat: 20,
+            carbs: 72,
+            estimatedWeight: 420,
+            source: .manual,
+            components: [FoodComponent(name: "Курица с рисом", estimatedGrams: 420, calories: 670, protein: 48, fat: 20, carbs: 72)]
+        )
+        let meal3 = MealEntry(
+            consumedAt: calendar.date(bySettingHour: 19, minute: 0, second: 0, of: today) ?? today,
+            name: "Лосось с салатом",
+            mealType: .dinner,
+            calories: 520,
+            protein: 38,
+            fat: 26,
+            carbs: 14,
+            estimatedWeight: 350,
+            source: .manual,
+            components: [FoodComponent(name: "Лосось с салатом", estimatedGrams: 350, calories: 520, protein: 38, fat: 26, carbs: 14)]
+        )
+        let meal4 = MealEntry(
+            consumedAt: calendar.date(bySettingHour: 16, minute: 15, second: 0, of: today) ?? today,
+            name: "Греческий йогурт с ягодами",
+            mealType: .snack,
+            calories: 210,
+            protein: 15,
+            fat: 5,
+            carbs: 22,
+            estimatedWeight: 200,
+            source: .manual,
+            components: [FoodComponent(name: "Греческий йогурт с ягодами", estimatedGrams: 200, calories: 210, protein: 15, fat: 5, carbs: 22)]
+        )
+
+        context.insert(meal1)
+        context.insert(meal2)
+        context.insert(meal3)
+        context.insert(meal4)
+        try context.save()
+
+        // Verify count
+        let count = try context.fetchCount(FetchDescriptor<MealEntry>())
+        XCTAssertGreaterThanOrEqual(count, 3)
+
+        // 01_TodayView.png
+        let todayView = TodayView()
+            .environmentObject(DayMealTransferClipboard())
+            .frame(width: 390, height: 780)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .modelContainer(container)
+        try renderView(todayView, size: CGSize(width: 390, height: 780), to: outputDir.appendingPathComponent("01_TodayView.png"))
+
+        // 02_MealDetailView.png
+        let detailView = NavigationStack {
+            MealDetailView(entry: meal1)
+        }
+        .frame(width: 390, height: 680)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .modelContainer(container)
+        try renderView(detailView, size: CGSize(width: 390, height: 680), to: outputDir.appendingPathComponent("02_MealDetailView.png"))
+
+        // 03_BeforeTap.png
+        try renderView(todayView, size: CGSize(width: 390, height: 780), to: outputDir.appendingPathComponent("03_BeforeTap.png"))
+
+        // 04_AfterTap.png
+        let addSheet = AddMealSheet(targetDate: today)
+            .frame(width: 390, height: 680)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .modelContainer(container)
+        try renderView(addSheet, size: CGSize(width: 390, height: 680), to: outputDir.appendingPathComponent("04_AfterTap.png"))
+
+        // 05_ManualMealView.png
+        let manualView = ManualMealView(
+            targetDate: today,
+            initialName: "Лосось с салатом",
+            initialWeight: "350",
+            initialCalories: "520",
+            initialProtein: "38",
+            initialFat: "26",
+            initialCarbs: "14",
+            initialMealType: .dinner
+        )
+        .frame(width: 390, height: 680)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .modelContainer(container)
+        try renderView(manualView, size: CGSize(width: 390, height: 680), to: outputDir.appendingPathComponent("05_ManualMealView.png"))
+
+        // 06_ValidationError.png
+        let validationView = ManualMealView(
+            targetDate: today,
+            initialName: "",
+            initialWeight: "250",
+            initialCalories: "380",
+            initialProtein: "20",
+            initialFat: "15",
+            initialCarbs: "40",
+            initialMealType: .lunch,
+            initialValidationMessage: "Введите название блюда."
+        )
+        .frame(width: 390, height: 680)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .modelContainer(container)
+        try renderView(validationView, size: CGSize(width: 390, height: 680), to: outputDir.appendingPathComponent("06_ValidationError.png"))
+
+        // Additional checks: Long dish title & deletion
+        let longNamedMeal = MealEntry(
+            consumedAt: today,
+            name: "Запечённый норвежский лосось на гриле со спаржей, киноа и лимонно-горчичным соусом шеф-повара",
+            mealType: .dinner,
+            calories: 620,
+            protein: 42,
+            fat: 28,
+            carbs: 35
+        )
+        context.insert(longNamedMeal)
+        try context.save()
+        XCTAssertGreaterThan(longNamedMeal.name.count, 40)
+
+        // Deletion test
+        let deleteResult = try MealEntryDeletion.delete(longNamedMeal, in: context)
+        XCTAssertEqual(deleteResult, .deleted)
+        try context.save()
+    }
+
+    func testGenerateWeek11Screenshots() throws {
+        let projectRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let outputDir = projectRoot.appendingPathComponent("Week11_Submission/Screenshots", isDirectory: true)
+        try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
+
+        let schema = Schema([
+            MealEntry.self,
+            FoodComponent.self,
+            DailyGoals.self
+        ])
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let context = container.mainContext
+        context.insert(DailyGoals())
+
+        let today = Date.now
+        let calendar = Calendar.current
+        let meal1 = MealEntry(
+            consumedAt: calendar.date(bySettingHour: 9, minute: 0, second: 0, of: today) ?? today,
+            name: "Омлет с овощами",
+            mealType: .breakfast,
+            calories: 420,
+            protein: 28,
+            fat: 25,
+            carbs: 18,
+            estimatedWeight: 280,
+            source: .manual,
+            components: [FoodComponent(name: "Омлет с овощами", estimatedGrams: 280, calories: 420, protein: 28, fat: 25, carbs: 18)]
+        )
+        let meal2 = MealEntry(
+            consumedAt: calendar.date(bySettingHour: 13, minute: 30, second: 0, of: today) ?? today,
+            name: "Курица с рисом",
+            mealType: .lunch,
+            calories: 670,
+            protein: 48,
+            fat: 20,
+            carbs: 72,
+            estimatedWeight: 420,
+            source: .manual,
+            components: [FoodComponent(name: "Курица с рисом", estimatedGrams: 420, calories: 670, protein: 48, fat: 20, carbs: 72)]
+        )
+        let meal3 = MealEntry(
+            consumedAt: calendar.date(bySettingHour: 19, minute: 0, second: 0, of: today) ?? today,
+            name: "Лосось с овощным салатом и картофелем",
+            mealType: .dinner,
+            calories: 510,
+            protein: 38,
+            fat: 32,
+            carbs: 16,
+            estimatedWeight: 350,
+            source: .manual,
+            components: [FoodComponent(name: "Лосось с овощным салатом и картофелем", estimatedGrams: 350, calories: 510, protein: 38, fat: 32, carbs: 16)]
+        )
+        context.insert(meal1)
+        context.insert(meal2)
+        context.insert(meal3)
+        try context.save()
+
+        let size = CGSize(width: 390, height: 780)
+        let beforeView = TodayView()
+            .environmentObject(DayMealTransferClipboard())
+            .frame(width: size.width, height: size.height)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .modelContainer(container)
+        try renderView(beforeView, size: size, to: outputDir.appendingPathComponent("01_Diary_Before.png"))
+
+        let addSheet = AddMealSheet(targetDate: today)
+            .frame(width: size.width, height: size.height)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .modelContainer(container)
+        try renderView(addSheet, size: size, to: outputDir.appendingPathComponent("02_AddMeal_Menu.png"))
+
+        let emptyManualView = ManualMealView(targetDate: today)
+            .frame(width: size.width, height: size.height)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .modelContainer(container)
+        try renderView(emptyManualView, size: size, to: outputDir.appendingPathComponent("03_Empty_Form_Disabled_Save.png"))
+
+        let filledManualView = ManualMealView(
+            targetDate: today,
+            initialName: "Овсянка с бананом",
+            initialWeight: "250",
+            initialCalories: "350",
+            initialProtein: "12",
+            initialFat: "8",
+            initialCarbs: "57",
+            initialMealType: .breakfast
+        )
+        .frame(width: size.width, height: size.height)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .modelContainer(container)
+        try renderView(filledManualView, size: size, to: outputDir.appendingPathComponent("04_Filled_Form.png"))
+        try renderView(filledManualView, size: size, scrollToBottom: true, to: outputDir.appendingPathComponent("04_Filled_Form_Nutrition.png"))
+
+        let oatmealMeal = MealEntry(
+            consumedAt: today,
+            name: "Овсянка с бананом",
+            mealType: .breakfast,
+            calories: 350,
+            protein: 12,
+            fat: 8,
+            carbs: 57,
+            estimatedWeight: 250,
+            source: .manual,
+            components: [FoodComponent(name: "Овсянка с бананом", estimatedGrams: 250, calories: 350, protein: 12, fat: 8, carbs: 57)]
+        )
+        var simulatedWeek11Meals: [MealEntry] = []
+        simulatedWeek11Meals.append(oatmealMeal)
+
+        let afterView = TodayView(initialWeek11Meals: simulatedWeek11Meals)
+            .environmentObject(DayMealTransferClipboard())
+            .frame(width: size.width, height: size.height)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .modelContainer(container)
+        try renderView(afterView, size: size, to: outputDir.appendingPathComponent("06_Diary_After.png"))
+
+        let detailView = NavigationStack {
+            MealDetailView(entry: oatmealMeal)
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .modelContainer(container)
+        try renderView(detailView, size: size, to: outputDir.appendingPathComponent("07_Meal_Detail.png"))
+
+        try renderView(afterView, size: size, to: outputDir.appendingPathComponent("08_Diary_After_Cancel.png"))
+        try renderView(beforeView, size: size, to: outputDir.appendingPathComponent("09_Diary_After_Relaunch.png"))
+    }
+
+    private func renderView(_ view: some View, size: CGSize, scrollToBottom: Bool = false, to fileURL: URL) throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: size.width, height: size.height),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        let hostingView = NSHostingView(rootView: view)
+        hostingView.frame = NSRect(x: 0, y: 0, width: size.width, height: size.height)
+        window.contentView = hostingView
+        window.layoutIfNeeded()
+        hostingView.layoutSubtreeIfNeeded()
+
+        if scrollToBottom {
+            func findScrollViews(in view: NSView) -> [NSScrollView] {
+                var result: [NSScrollView] = []
+                if let sv = view as? NSScrollView { result.append(sv) }
+                for sub in view.subviews { result.append(contentsOf: findScrollViews(in: sub)) }
+                return result
+            }
+            for sv in findScrollViews(in: hostingView) {
+                if let doc = sv.documentView {
+                    let maxY = max(0, doc.bounds.height - sv.contentView.bounds.height)
+                    sv.contentView.scroll(to: NSPoint(x: 0, y: maxY))
+                    sv.reflectScrolledClipView(sv.contentView)
+                }
+            }
+            window.layoutIfNeeded()
+            hostingView.layoutSubtreeIfNeeded()
+        }
+
+        guard let rep = hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds) else {
+            XCTFail("Could not create bitmap for \(fileURL.lastPathComponent)")
+            return
+        }
+        hostingView.cacheDisplay(in: hostingView.bounds, to: rep)
+        guard let pngData = rep.representation(using: .png, properties: [:]) else {
+            XCTFail("Could not create PNG for \(fileURL.lastPathComponent)")
+            return
+        }
+        try pngData.write(to: fileURL)
+    }
+}
+#endif
